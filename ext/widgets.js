@@ -514,10 +514,14 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
           }
           let target = locate()
           if (!target && index === 0 && !dates) {
-            const search = menu?.querySelector('input:not([readonly],[type=hidden])') || (e.tagName === 'INPUT' && !e.readOnly ? e : null)
-            if (search && vis(search) && search.matches('input:not([type=password],[type=file])')) {
-              typed = search === e
-              set(search, isArea ? path[0] : String(f.val), true)
+            if (f.part) target = await wait(locate, 250, valid)
+            if (!target) {
+              const search = menu?.querySelector('input:not([readonly],[type=hidden])') || (e.tagName === 'INPUT' && !e.readOnly ? e : null)
+              if (search && vis(search) && search.matches('input:not([type=password],[type=file])')) {
+                typed = search === e
+                const queryVal = f.part && (f.part.unit === '月' || f.part.unit === '日') ? String(Number(f.val)) : (isArea ? path[0] : String(f.val))
+                set(search, queryVal, true)
+              }
             }
           }
           target = target || await wait(locate, 1100, valid)

@@ -59,7 +59,7 @@
 
   const rich = e => e.isContentEditable
   const generic = t => !t || /^(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—])([.。…]*)$/.test(t.trim())
-  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|自我描述|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|开发语言|紧急联系人|证明人|资料证明人|推荐人)$/
+  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|自我描述|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
 
   // Map controls to section headings in document order.
   function experienceSections(controls) {
@@ -427,7 +427,9 @@
       const options = Array.from(e.options).filter(o => !o.disabled && Number(o.text.trim().replace(unit, '')) === Number(part))
       if (options.length === 1) return options[0].text.trim()
     }
-    return unit === '年' ? part : part.padStart(2, '0')
+    if (unit === '年') return part
+    if (e.closest?.('.month-range-select,[class*="sd-Select-"]')) return String(Number(part))
+    return part.padStart(2, '0')
   }
 
   // ---- Page Inspection (Phase 1) ----
@@ -561,18 +563,32 @@
       let id = key + '|' + n
 
       const root = e.closest(area + (scanData.areas ? ',' + scanData.areas : ''))
+      const blockWrap = root?.closest?.('[class^="apply-block-"]') || root
       const record = e.closest(jpPlatform.record) || (e.closest('tr')?.querySelectorAll(ctrl).length > 1 ? e.closest('tr') : null)
       if (record && repeat.includes(g) && record.parentElement) {
         const peers = Array.from(record.parentElement.children).filter(s => s.tagName === record.tagName && (s.matches(jpPlatform.record) || s.tagName === 'TR') && s.querySelector(ctrl) && vis(s))
         if (peers.length > 1) { n = peers.indexOf(record); id = key + '|' + n }
+      } else if (repeat.includes(g) && blockWrap && !standalone) {
+        // When a single Moka/generic block contains multiple fields mapped to the same key (e.g. 项目描述 + 项目中职责)
+        // or two distinct blocks share one profile group (e.g. 专业技能 & 计算机技能), count records within each block.
+        const multiRows = all('[class^="apply-fields-"]', blockWrap).filter(vis)
+        const myRow = e.closest('[class^="apply-fields-"]')
+        if (multiRows.length > 1 && myRow) {
+          n = multiRows.indexOf(myRow)
+          id = key + '|' + title + '|' + n
+        } else {
+          n = 0
+          id = key + '|' + title + '|0'
+        }
       }
 
       const list = profileRows(g, title + ' ' + (root?.querySelector('small,p,.hint')?.textContent || ''))
       let row = override ? { r: profile[g][override.index], i: override.index } : list[n]
       if (!repeat.includes(g)) row = { r: profile[g]?.[0], i: 0 }
       if (repeat.includes(g) && root && !standalone) {
-        if (!sets.has(root)) sets.set(root, { g, list, count: 0, root })
-        const block = sets.get(root)
+        const setKey = root.closest?.('[class^="apply-block-"]') || root
+        if (!sets.has(setKey)) sets.set(setKey, { g, list, count: 0, root: setKey })
+        const block = sets.get(setKey)
         block.count = Math.max(block.count, n + 1)
       }
       if (standalone) row = summary.row
@@ -786,7 +802,7 @@
   const requested = new Map()
   function add(sets) {
     const buttons = all('button,[role=button],a,span').filter(b =>
-      /^(?:[+＋])?(添加|新增|增加)(?:一段|一条)?(?:实习经历|实习经验|项目经历|工作经历|教育经历|校园经历|获奖信息|获奖经历)$/.test(b.textContent.replace(/\s/g, ''))
+      /^(?:[+＋])?(添加|新增|增加)(?:一段|一条)?(?:实习经历|实习经验|项目经历|项目经验|工作经历|教育经历|教育背景|校园经历|获奖信息|获奖经历|专业技能|计算机技能|技能证书|外语能力|语言能力)$/.test(b.textContent.replace(/\s/g, ''))
     )
     for (const b of buttons) {
       const button = b.closest('button,[role=button],a') || b
@@ -795,7 +811,7 @@
       const total = profileRows(g, '').length
       const count = new Set(rows.filter(f => f.g === g && !f.standalone && f.k).map(f => f.n)).size
       if (!total || count >= total || (requested.has(g) && requested.get(g) >= count)) continue
-      const container = button.closest('section,fieldset,.form-section') || button.parentElement
+      const container = button.closest('section,fieldset,.form-section,[class^="apply-block-"]') || button.parentElement
       if (all('input[type=checkbox]:checked', container).some(c => labelText(c.labels?.[0]).includes('无' + g))) continue
       requested.set(g, count)
       button.click()
@@ -803,14 +819,16 @@
       return
     }
     for (const { g, list, count, root } of sets.values()) {
-      if (!count || count >= list.length || (requested.has(g) && requested.get(g) >= count)) continue
-      const btn = all('button,[role=button]', root).find(b =>
+      const scopeRoot = root.closest?.('[class^="apply-block-"],section,fieldset,.resume-module,.apply-module') || root
+      const blockCount = all('[class^="apply-fields-"]', scopeRoot).filter(vis).length || count
+      if (!blockCount || blockCount >= list.length || (requested.has(scopeRoot) && requested.get(scopeRoot) >= blockCount)) continue
+      const btn = all('button,[role=button]', scopeRoot).find(b =>
         vis(b) && !b.disabled && b.type !== 'submit' &&
         /^(添加|新增|增加)(一条|一段)?$/.test(b.textContent.trim().replace(/^[+＋]\s*/, '').replace(g, ''))
       )
-      if (btn && additions.get(root) !== count) {
-        additions.set(root, count)
-        requested.set(g, count)
+      if (btn && additions.get(scopeRoot) !== blockCount) {
+        additions.set(scopeRoot, blockCount)
+        requested.set(scopeRoot, blockCount)
         btn.click()
         schedule()
         return

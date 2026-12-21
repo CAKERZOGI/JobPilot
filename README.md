@@ -2,13 +2,13 @@
 
 <img src="ext/icons/logo.svg" width="76" alt="JobPilot Logo" />
 
-# JobPilot v0.7.28
+# JobPilot v0.7.29
 
 **一份简历，投遍大厂，每份都是专岗定制。**  
 集「毫秒快填 · 专岗定制 · 自动学习 · 离线快照」于一体，免会员、免 Key 复用本机 AI，隐私 100% 归你。
 
 ![GitHub Stars](https://img.shields.io/github/stars/CAKERZOUJIE/JobPilot?style=social)
-![Version](https://img.shields.io/badge/version-v0.7.28-0b63d1)
+![Version](https://img.shields.io/badge/version-v0.7.29-0b63d1)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Edge](https://img.shields.io/badge/Edge-MV3-0078D7?logo=microsoftedge&logoColor=white)
 ![Issues](https://img.shields.io/github/issues/CAKERZOUJIE/JobPilot)
@@ -79,7 +79,7 @@
    - 同时支持 **DeepSeek / 智谱 / MiniMax / OpenAI API / Claude / Gemini / 本地 Ollama** 自由切换模型与思考程度。
 
 6. **多平台适配**
-   - 内置多套主流招聘系统表单选择器：**北森（Beisen / Phoenix）、腾讯（TDesign）、Moka、ATSX、前程无忧（Hotjob）、飞书（Feishu）、Ant Design、Element UI** 及通用表单（腾讯 TDesign 与北森 Phoenix 已通过真实网申页端到端回归测试）。
+   - 内置多套主流招聘系统表单选择器：**北森（Beisen / Phoenix）、腾讯（TDesign）、Moka、ATSX、前程无忧（Hotjob）、飞书（Feishu）、Ant Design、Element UI** 及通用表单（腾讯 TDesign、北森 Phoenix 与 Moka 已通过真实网申页端到端回归测试）。
    - 专项适配北森地区选择弹窗、直辖市与多城偏好校验、React/Vue 受控输入失焦校验与异步下拉/日期控件。
 
 ### 其他已实现功能
