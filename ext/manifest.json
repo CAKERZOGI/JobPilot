@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "JobPilot · 求职助手",
+  "version": "0.7.28",
+  "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUV7D4f3NjGexCHHnzzNk5SdJ4KiNssjMu4Xj8Pe9XRPQVEPyqkiVV4aZyqem2sRBXgnJkfJZv9LfpAhNvvmcYQ==",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage", "nativeMessaging", "sidePanel", "unlimitedStorage"],
+  "background": { "service_worker": "worker.js" },
+  "options_page": "center.html",
+  "side_panel": { "default_path": "panel.html" },
+  "action": {
+    "default_title": "打开求职助手",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://127.0.0.1/*", "http://localhost/*"],
+      "js": ["schema.js", "selectors.js", "platform.js", "widgets.js", "fill.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

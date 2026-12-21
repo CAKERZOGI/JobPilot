@@ -1,0 +1,183 @@
+// Platform-aware DOM scanner for ATS forms (TDesign, Ant Design, Element, Beisen, Moka, ATSX, Hotjob, Feishu, Generic).
+const jpPlatform = (() => {
+  const configs = Object.entries(jpSelectors)
+  const combine = k => [...new Set(configs.map(([, v]) => v[k]).filter(Boolean))].join(',')
+
+  const panels = combine('option_container_selector')
+  const options = combine('option_selector')
+  const hosts = [
+    combine('select_ancestor_classes'),
+    combine('date_input_ancestor_classes'),
+    combine('date_range_ancestor_classes'),
+    '.t-select', '.t-select-input', '.t-date-picker', '.t-cascader',
+    '.atsx-select', '[class*="sd-Select-"]', '.ant-select', '.phoenix-select',
+    '.el-select', '.ant-picker', '.el-cascader', '.el-date-editor', '[role=combobox]'
+  ].filter(Boolean).join(',')
+
+  const custom = [
+    '[role=combobox]:not(input,select,textarea)',
+    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.el-select',
+    '.t-select:not(:has(input))',
+    '[aria-haspopup=listbox]:not(input,select,textarea)'
+  ].join(',')
+
+  const valueSelector = [
+    '.ant-select-selection-item',
+    '.el-select__selected-item',
+    '.phoenix-select__tagItem',
+    '.phoenix-select__tipWrapper--visible',
+    '.phoenix-select__placeHolder:not(.phoenix-select__placeHolder--show)',
+    '.ud__select__selection-item',
+    '.atsx-select-selection-item',
+    '.t-select__single',
+    '.t-tag-input .t-tag',
+    '[data-selected-label]'
+  ].join(',')
+
+  const value = e => {
+    if (!e) return ''
+    if (e.matches?.('.phoenix-radio-group')) {
+      const checked = e.querySelector('.phoenix-radio--checked,.phoenix-radio-checked,[class*="phoenix-radio--selected"],[aria-checked="true"]')
+      return checked?.querySelector('.phoenix-radio__radio-text')?.textContent?.trim() || checked?.textContent?.trim() || ''
+    }
+    const tag = e.querySelector?.(valueSelector)?.textContent?.replace(/[×✕✖]/g, '').trim()
+    if (tag) return tag
+    if (e.getAttribute?.('aria-valuetext')) return e.getAttribute('aria-valuetext')
+    if (typeof e.value === 'string' && e.value) return e.value
+    const inner = e.querySelector?.('input:not([type=hidden])')
+    if (inner?.value) return inner.value
+    if (e.matches?.(custom) && !inner) return e.innerText?.trim() || ''
+    return ''
+  }
+
+  const record = 'article,.experience-item,.resume-item,[data-record],.form_part_container,.resume-entry,.repeat-item'
+  const wrappers = [
+    '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item',
+    '.form-item', '.formItem', '.field', '.form-group', '.apply-item',
+    '.field-item', '.form-cell-inner', '.form-row', 'dl'
+  ].join(',')
+
+  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,label,.label,.form-label,dt,[class*=field-label]'
+  const tree = jpSelectors.FEISHU_SELECTORS_CONFIG
+
+  function scan(ctrl, vis) {
+    const matched = configs.filter(([, v]) => {
+      if (v.group_class && v.level1_class) {
+        return document.querySelector(v.group_class + ',' + v.level1_class) && document.querySelector(v.level2_class)
+      }
+      if (v.group_class && v.level2_class) {
+        return document.querySelector(v.group_class) && document.querySelector(v.level2_class)
+      }
+      return false
+    })
+
+    const join = k => matched.map(([, v]) => v[k]).filter(Boolean).join(',')
+    const heads = join('level1_class')
+    const labels = join('level2_class')
+    const areas = join('group_class')
+
+    const sections = new WeakMap()
+    const names = new WeakMap()
+    const required = new WeakSet()
+    const controls = []
+
+    const ignored = [
+      panels,
+      '[role=listbox]', '.common-unmodeled-layer', '.el-picker-panel',
+      '.ant-picker-dropdown', '.area-selector-container',
+      '.el-cascader__dropdown', '.ant-cascader-dropdown',
+      '.phoenix-calendar', '.phoenix-calendar-picker-container',
+      '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
+      '[role=menu]', 'nav'
+    ].filter(Boolean).join(',')
+
+    let heading = ''
+    let lastLabel = null
+    const native = ctrl + ',input[type=search][aria-autocomplete=list],.ud__select input[type=search],.atsx-select input[type=search]'
+    const query = [native, custom, heads, labels, heads ? 'h1,h2,h3,h4,legend,[role=heading]' : ''].filter(Boolean).join(',')
+
+    for (const e of document.querySelectorAll(query)) {
+      if (e.closest(ignored) || e.disabled || e.matches('[aria-disabled=true],:disabled') || e.parentElement?.isContentEditable) continue
+      if (heads && e.matches('h1,h2,h3,h4,legend,[role=heading]') && !e.matches(heads)) {
+        heading = ''
+        lastLabel = null
+        continue
+      }
+      if (heads && e.matches(heads) && vis(e)) {
+        heading = e.textContent.trim().slice(0, 60)
+        lastLabel = null
+        continue
+      }
+      if (labels && e.matches(labels) && !e.matches(native)) {
+        lastLabel = e
+        continue
+      }
+      if (e.matches(custom) && e.querySelector(custom)) continue
+      const parent = e.parentElement?.closest(custom)
+      if (parent && !e.matches(custom) && [...parent.querySelectorAll(native)].find(vis) !== e) continue
+      if (e.matches(custom) && [...e.querySelectorAll(native)].some(vis)) continue
+      if (!vis(e)) continue
+
+      if (heading) sections.set(e, heading)
+      const container = e.closest(wrappers + (areas ? ',' + areas : ''))
+      let label = null
+      if (labels) {
+        for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) {
+          if (lastLabel && n.contains(lastLabel) && !lastLabel.querySelector(native) && (!lastLabel.htmlFor || lastLabel.htmlFor === e.id)) {
+            const between = [...n.querySelectorAll(native)].some(t => t !== e && (lastLabel.compareDocumentPosition(t) & 4) && (t.compareDocumentPosition(e) & 4))
+            if (!between) label = lastLabel
+            break
+          }
+          if (n === container) break
+        }
+      }
+      const own = e.closest(wrappers)
+      const labelNode = label || e.labels?.[0] || own?.querySelector(labelSelectors)
+      if (labelNode && !names.has(e)) {
+        const text = labelNode.textContent.trim()
+        if (text) names.set(e, text)
+      }
+      if (
+        labelNode && (
+          /[*＊]/.test(labelNode.textContent) ||
+          labelNode.matches('.required,.ant-form-item-required,.t-form__label--required') ||
+          labelNode.querySelector('.required,.required-star,.is-required') ||
+          own?.matches('.t-form__item--required,.is-required') ||
+          !!own?.querySelector('.form-item__required,.icon-cus-bitian')
+        )
+      ) {
+        required.add(e)
+      }
+      controls.push(e)
+    }
+
+    let platform = matched.map(([k]) => k.split('_')[0]).join(' / ') || '通用'
+    if (platform === '通用' && document.querySelector('.t-form__item,.t-input,.t-select')) platform = 'TDESIGN'
+    return { controls, sections, names, required, areas, platform }
+  }
+
+  return { panels, options, hosts, custom, value, record, wrappers, labelSelectors, tree, scan }
+})()
+
+// Only expand corrections within one section and one semantic family.
+function jpLearned(rules, context, label, rule) {
+  if (!rule || !rules) return
+  if (Object.hasOwn(rules, rule)) return rules[rule]
+  if (!['教育经历', '实习经历', '工作经历', '项目经历', '校园经历'].includes(context)) return
+  const family = s => s
+    .replace(/^(本人|所在|就读|该段|此次|本次|本段|所属|曾任|具体)+/, '')
+    .replace(/(的)?(全称|名称|名字)$/, '')
+    .replace(/^(培养机构|培养单位|培养院校|高校|学校|大学|院校)$/, '学校')
+    .replace(/^(雇主|用人单位|公司|企业|任职单位|实习单位)$/, '公司')
+    .replace(/^(职务|职位|职称名称|岗位)$/, '岗位')
+  const term = family(rule.split('|')[1])
+  if (term.length < 2 || /本科|硕士|博士|最高|第一|联系人|紧急|证明|地址|电话|证件|时间|日期/.test(label)) return
+  const hits = Object.entries(rules).filter(([key, x]) =>
+    key.startsWith(context + '|') &&
+    family(key.split('|')[1]) === term &&
+    x?.g === context &&
+    forms[context].includes(x.k) &&
+    !/电话|姓名|学号|导师|编号|证明|地址|日期|时间/.test(x.k)
+  )
+  if (hits.length && new Set(hits.map(([, r]) => r.k)).size === 1) return hits[0][1]
+}

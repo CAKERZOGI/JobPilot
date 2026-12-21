@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+host/ocr_lib/
+host/host.json
+host/cli.txt
+host/start.cmd
+
+# 真实网申页面与备份可能含个人资料，只在本机保留
+真实网申测试页面/
+JobPilot*.json
+node_modules/
+
+# 本地开发过程文档与旧截图（保留在本地，不上传开源仓库）
+交付文档/
+需求草案.md
+快填设计与待决事项.md
+网申插件机制对照.md
+通用表单验收清单.md
+测试报告.md
+使用说明.md
+tests/center.png
+tests/panel.png
+tests/timing.json
+tests/more.txt

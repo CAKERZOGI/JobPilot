@@ -1,0 +1,213 @@
+let id,cur,jdChanged=false,draftKey='',logs=[]
+bindThemeBtn($('themeBtn'))
+async function cmd(op,p={}){
+ const opt=cur?.doc?{documentId:cur.doc}:{frameId:0}
+ const res=await chrome.tabs.sendMessage(id,{op,...p},opt)
+ if(res.error)throw Error(res.error)
+ return res.value
+}
+async function update(){
+ let tasks=Object.entries(await chrome.storage.session.get(null)).filter(([k])=>k.startsWith('task')).map(([,v])=>v)
+ $('tasks').replaceChildren();$('count').textContent=tasks.filter(t=>t.active).length+' 个运行记录'
+ for(let t of tasks.filter(t=>t.active)){
+    let b=btn(t.title||t.url,()=>rpc('show',{id:t.id}),'task')
+    b.append(el('small',t.state+' · 已填或已一致 '+t.success+' 项 · 未填或异常 '+(t.list?.length??t.failed)))
+    $('tasks').append(b)
+ }
+}
+function draw(x){
+ if(!x)return
+ cur=x
+ if(!jdChanged&&document.activeElement!==$('jd'))$('jd').value=x.jd
+ const needs=x.list.filter(f=>f.required),other=x.list.filter(f=>!f.required)
+ let target=$('current')
+ const running=x.active&&!x.paused&&(x.busy||x.identifying||x.picking)
+ const pillText=x.error?'填写出错：'+x.error
+  :x.paused?'已暂停'
+  :!x.active?'未开始 · 点击下方按钮启动'
+  :x.busy?'正在填写 · AI 正在定制经历文案…'
+  :x.identifying?'正在填写 · AI 正在识别未匹配字段…'
+  :x.picking?'正在填写 · 正在操作下拉框与日期…'
+  :x.list.length?'填写已完成 · 剩 '+x.list.length+' 项待处理'
+  :'填写已完成 · 全部填完'
+ const pillCls='status-pill '+(x.error?'st-err':x.paused||!x.active?'st-idle':running?'st-run':x.list.length?'st-warn':'st-done')
+ const titleEl=el('div',x.title||x.url,'page-title')
+ titleEl.title=x.title||x.url
+ target.replaceChildren(el('div',pillText,pillCls),titleEl)
+ if(x.active){
+   const stats=el('div','','stats')
+   const mk=(num,lab,cls)=>{const s=el('div','','stat '+(cls||''));s.append(el('b',String(num)),el('span',lab));return s}
+   stats.append(mk(x.written??0,'本次写入','good'),mk(Math.max(0,(x.success??0)-(x.written??0)),'已一致',''),mk(x.list.length,'待处理',x.list.length?'warn':'good'))
+   target.append(stats)
+   const meta=el('div','','meta-line')
+   meta.append(el('span',(x.platform||'通用')+' · 扫描 '+(x.scanned??0)+' 项 · 可定制 '+x.fields.length+' 项'),el('span',x.first!=null?'首项 '+x.first+' ms':''))
+   target.append(meta)
+ }else{
+   target.append(el('small','点击「一键填写」快速填入基础资料，或粘贴岗位 JD 进行按岗定制。'))
+ }
+ if(x.saved)target.append(el('p','已点击栏目保存 '+x.saved+' 次，请以网站结果为准'))
+ if(x.learnedCount)target.append(el('p','已自动学习 '+x.learnedCount+' 项：'+(x.learnedRecent?.join('、')||'下次遇到将自动填写'),'good'))
+ if(x.activity?.length){
+   const feed=el('div','','feed')
+   for(const ev of x.activity){
+     const rowEl=el('div','','feed-row '+(ev.kind||'info'))
+     rowEl.append(el('span',ev.time,'feed-t'),el('span',ev.text))
+     feed.append(rowEl)
+   }
+   target.append(feed)
+ }
+ if(x.matchNote)target.append(el('p',x.matchNote))
+ if(logs.some(l=>l.url===x.url&&l.title===x.title&&l.uid!==x.uid))target.append(el('p','有相同页面的投递记录，请核对是否重复。','warn'))
+ $('pause').textContent=x.paused?'继续':'暂停'
+ const issues=$('issues');issues.replaceChildren()
+ if(x.list.length){
+   let box=el('section')
+   const hdr=row(el('h2','未填或待处理 · '+x.list.length))
+   if(x.failed)hdr.append(btn('重新填写失败项',async()=>draw(await cmd('retry')),'ghost'))
+   box.append(hdr,el('small','「定位」跳到框里手填（自动学习）；「指定资料」绑定资料库字段并立即填入；在管理中心补全后点右上角重试。','helper-note'))
+   const reasons=new Map()
+   for(const f of x.list)reasons.set(f.why,(reasons.get(f.why)||0)+1)
+   box.append(el('small',[...reasons].map(([why,n])=>why+' '+n).join(' · ')))
+   if(needs.length)box.append(el('h3','明确必填 · '+needs.length))
+   const extra=el('details')
+   extra.append(el('summary','其他未填或异常 · '+other.length+'（未确认必填）'))
+   for(let f of [...needs,...other]){
+     let line=el('div','','issue-row')
+     let infoBox=el('div','','issue-info')
+     infoBox.append(el('b',f.label),el('span',f.why))
+     let acts=el('div','','issue-acts')
+     acts.append(btn('定位',()=>cmd('locate',{id:f.id}),'ghost'),btn('指定资料',()=>map(f)))
+     line.append(infoBox,acts)
+     ;(f.required?box:extra).append(line)
+   }
+   if(other.length)box.append(extra)
+   issues.append(box)
+ }
+ if(x.attachments?.length){
+   const aBox=el('section')
+   const reqAtt=x.attachments.filter(a=>a.required),optAtt=x.attachments.filter(a=>!a.required)
+   aBox.append(
+     row(el('h2','待上传附件 · '+x.attachments.length)),
+     el('small','浏览器安全限制无法自动选择本地文件，请点击「定位」手动上传对应材料。','helper-note')
+   )
+   for(const a of [...reqAtt,...optAtt]){
+     const line=el('div','','attach-row'+(a.required?'':' opt'))
+     const txt=el('div','','issue-info')
+     txt.append(el('b',(a.required?'* ':'')+a.label),el('span',(a.required?'必填附件 · ':'选填附件 · ')+a.hint))
+     line.append(txt,btn('定位',()=>cmd('locateAttach',{id:a.id}),'ghost'))
+     aBox.append(line)
+   }
+   issues.append(aBox)
+ }
+ let key=JSON.stringify([x.uid,x.version,x.items.map(({status,...item})=>item),x.question])
+ for(const [i,box] of Array.from($('drafts').children).entries()){
+   const item=x.items[i]
+   if(!item)continue
+   const h=box.querySelector('h3'),b=box.querySelector('.apply-btn'),ta=box.querySelector('textarea')
+   if(h)h.textContent=item.label+' · '+(item.status||'尚未写入')+(item.note?' · '+item.note:'')
+   if(b&&ta){
+     const applied=item.status==='已写入网页'&&ta.value===item.text
+     b.textContent=applied?'已填入 ✓':item.status==='写入失败'?'重新匹配并填入':'采纳并填入'
+     b.className='apply-btn '+(applied?'applied':'primary')
+   }
+ }
+ if(draftKey===key)return
+ draftKey=key;$('drafts').replaceChildren()
+ if(x.question){
+   const note=area('','可跳过，回答仅用于此次生成',2)
+   $('drafts').append(el('p',x.question),note,btn('补充后重写',()=>cmd('generateNow',{jd:x.jd+'\n本人补充事实：'+note.value})))
+ }
+ for(let item of x.items){
+   let box=el('div','','line'),text=area(item.text,'',5)
+   const statusText=(item.status||'尚未写入')+(item.note?' · '+item.note:'')
+   const applied=item.status==='已写入网页'
+   const applyBtn=btn(applied?'已填入 ✓':item.status==='写入失败'?'重新匹配并填入':'采纳并填入',async()=>{
+     if(!text.value.trim())return
+     draw(await cmd('apply',{version:x.version,id:item.id,text:text.value}))
+   },'apply-btn '+(applied?'applied':'primary'))
+   text.addEventListener('input',()=>{
+     if(text.value!==item.text){applyBtn.textContent='更新并填入';applyBtn.className='apply-btn primary'}
+   })
+   box.append(el('h3',item.label+' · '+statusText),text,row(btn('对话修改',()=>rewrite(text,item,x)),applyBtn))
+   $('drafts').append(box)
+ }
+}
+async function map(f){
+ let p=await load('profile')||initProfile(),g=select(groups),k=select([]),idx=select([])
+ function options(){k.replaceChildren(...[...new Set([...forms[g.value],...Object.keys(p[g.value]?.[0]||{})])].map(x=>new Option(x,x)))
+ idx.replaceChildren(...(p[g.value]||[]).map((r,i)=>new Option('第 '+(i+1)+' 条',i)))}
+ g.onchange=options;options()
+ let d=dialog('指定资料 · '+f.label,g,k,idx,btn('填入当前字段',async()=>{draw(await cmd('map',{id:f.id,g:g.value,k:k.value,index:+idx.value}));d.close()},'primary'))
+}
+function rewrite(text,item,x){
+ const start=text.selectionStart,end=text.selectionEnd,selected=start!==end
+ let a=area(selected?text.value.slice(start,end):text.value,'',6),hint=area('','告诉 AI 希望怎么改，可连续修改',3),prev=[],tools=row(),status=el('p')
+ for(let action of ['精简','更具体','减少 AI 腔','突出岗位','四字标题','限 100 字','保留原意'])tools.append(btn(action,()=>hint.value+=action+' '))
+ let d=dialog('修改'+(selected?'选中部分':item.label),a,tools,hint,status,row(btn('撤回',()=>{if(prev.length)a.value=prev.pop()}),btn('发送',async()=>{
+   status.textContent='生成中…'
+   try{
+    let r=await rpc('request',{kind:'rewrite',text:JSON.stringify({jd:x.jd,field:item.label,draft:a.value,request:hint.value})})
+    if(!r.text)throw Error('未收到改稿')
+    prev.push(a.value);a.value=r.text;hint.value='';status.textContent='请核实改写内容'
+   }catch(e){status.textContent=e.message}
+ }),btn('放入草稿',()=>{if(selected)text.setRangeText(a.value,start,end);else text.value=a.value;d.close()},'primary')))
+}
+$('jd').oninput=()=>{jdChanged=true;chrome.storage.session.set({['jd'+id]:$('jd').value})}
+$('center').onclick=()=>rpc('center')
+for(let op of ['pause','undo'])$(op).onclick=guard(async()=>draw(await cmd(op)))
+$('start').onclick=guard(async()=>{
+ const x=await cmd('start');draw(x)
+ toast(x.identifying||x.picking?'正在匹配和选择选项…':'已填或已一致 '+x.success+' 项，未填或异常 '+x.list.length+' 项')
+})
+async function customize(tab,uid,jd){
+ if(id!==tab||cur?.uid!==uid||!uid)throw Error('请在网申页面打开侧栏')
+ toast('正在填写资料并匹配岗位…')
+ const result=await cmd('generateNow',{jd,uid})
+ if(id!==tab||cur?.uid!==uid||!result)return
+ draw(result);jdChanged=false
+ toast(result.busy?(result.fields.some(f=>f.auto)?'正在生成定制内容…':'正在生成文案…'):'已执行基础填写')
+}
+function handleJDInput(ev){
+ // Pasting JD only stores the text; user explicitly clicks the button to start filling.
+}
+$('jd').addEventListener('input',handleJDInput)
+$('generate').onclick=guard(()=>customize(id,cur?.uid,$('jd').value))
+$('refresh').onclick=guard(async()=>draw(await cmd('start')))
+$('archive').onclick=guard(async()=>{
+ let x=await cmd('snapshot')
+ await rpc('archive',{id:x.uid,value:{uid:x.uid,title:x.title,url:x.url,jd:x.jd,items:x.items,state:'待提交',time:Date.now()}})
+ toast('已记录本页可读取的长文本，可在管理中心查看')
+})
+async function trust(){
+ let list=(await chrome.storage.local.get('trust')).trust||[]
+ $('trust').textContent=list.includes(cur.scope)?'撤销信任':'信任此页'
+}
+$('trust').onclick=guard(async()=>{
+ if(!cur)return
+ let add=$('trust').textContent==='信任此页'
+ if(add&&!confirm('以后自动更新该页面的资料（含证件、地址和家庭信息）。网站可能即时保存。请确认这是专属招聘入口，勿授权共享人才库。\n'+cur.scope))return
+ await rpc('trust',{scope:cur.scope,add});trust()
+})
+async function init(){
+ id=Number(new URLSearchParams(location.search).get('tab'))||(await chrome.tabs.query({active:true,currentWindow:true}))[0].id
+ await update()
+ try{
+   draw(await cmd('state'));await trust()
+   let v=(await chrome.storage.session.get('jd'+id))['jd'+id];if(v&&v!==cur.jd){$('jd').value=v;jdChanged=true}
+   logs=await rpc('records');draw(await cmd('state'))
+ }catch(e){$('current').textContent='请在网申页面打开。已打开的网页请刷新后重试。'+e.message}
+}
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area!=='session')return
+ update()
+ if(changes['task'+id]?.newValue)draw(changes['task'+id].newValue)
+})
+init()
+
+
+if(!location.search)chrome.tabs.onActivated.addListener(async active=>{
+ if(active.windowId!==(await chrome.windows.getCurrent()).id)return
+ jdChanged=false;cur=null;draftKey='';$('jd').value=''
+ for(let k of ['drafts','issues','current'])$(k).replaceChildren()
+ await init()
+})

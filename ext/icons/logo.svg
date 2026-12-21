@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#282a2f"/>
+      <stop offset="100%" stop-color="#0d0e11"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="38%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.09"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#141519"/>
+      <stop offset="48%" stop-color="#cfd4dc"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="115" ry="115" fill="url(#bg)"/>
+  <rect x="2" y="2" width="508" height="508" rx="113" ry="113" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <!-- Shaded right leg -->
+  <polygon points="310,278 338,248 416,338 362,338" fill="url(#fold)"/>
+  <!-- Crisp white ascending chevron + inner notched fold -->
+  <polygon points="96,338 256,166 338,248 266,326 226,326 280,264 256,238 152,338" fill="#ffffff"/>
+
+  <!-- Razor-sharp 4-point star -->
+  <path d="M362 92 C366 136 380 150 424 154 C380 158 366 172 362 216 C358 172 344 158 300 154 C344 150 358 136 362 92 Z" fill="#ffffff"/>
+</svg>

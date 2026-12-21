@@ -1,0 +1,1455 @@
+(() => {
+  const call = async m => {
+    const r = await chrome.runtime.sendMessage(m)
+    if (r?.error) throw Error(r.error)
+    return r?.value
+  }
+  const all = (sel, root = document) => Array.from(root.querySelectorAll(sel))
+  let scanData
+
+  const area = '.apply-module,.resume-module,.form-block,fieldset,section,[role=group],.form-section,.resume-section,.block,.group,.t-form'
+  const labelSel = 'legend,h1,h2,h3,h4,h5,h6,.section-title,.group-title,.module-title,.block-title,.section-header,[role=heading]'
+  const ctrl = [
+    'input[type=search][role=combobox]',
+    '.ant-select input[type=search]',
+    '.el-select input[type=search]',
+    'input:not([type=search],[type=range],[type=color],[type=hidden],[type=password],[type=checkbox],[type=file],[type=button],[type=submit],[type=image],[type=reset])',
+    'textarea',
+    'select',
+    '[contenteditable="true"]',
+    '[contenteditable="plaintext-only"]'
+  ].join(',')
+
+  const vis = e => {
+    const target = e.type === 'radio' ? (e.closest('.t-radio,.el-radio,.ant-radio-wrapper,label') || e) : e
+    const r = target.getBoundingClientRect()
+    if (r.width <= 1 || r.height <= 1 || r.right <= 0) return false
+    if (target.closest('[hidden],[inert],[aria-hidden=true]')) return false
+    const cs = getComputedStyle(target)
+    return cs.visibility === 'visible' && cs.opacity !== '0'
+  }
+
+  const since = Date.now()
+  let uid = crypto.randomUUID()
+  let profile, active = false, paused = false, version = 0, busy = false
+  let jd = '', question = '', error = '', items = [], ms = 0, first = null, start = 0
+  let timer, scope, url = location.href, additions = new WeakMap()
+
+  const touched = new WeakSet()
+  const locked = new Set()
+  const attempts = new Map()
+  const changed = new Map()
+  const mapped = new Map()
+  let fields = [], rows = [], todo = [], issues = [], saved = 0, learnedCount = 0
+  const learnedSent = new Set(), learnedRecent = [], activity = []
+  function logEvent(text, kind = 'info') {
+    const d = new Date()
+    const time = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':')
+    if (activity[0]?.text === text) return
+    activity.unshift({ time, text, kind })
+    if (activity.length > 20) activity.length = 20
+  }
+
+  function labelText(l) {
+    if (!l) return ''
+    const copy = l.cloneNode(true)
+    copy.querySelectorAll('input,select,textarea').forEach(n => n.remove())
+    return copy.textContent.trim()
+  }
+
+  const rich = e => e.isContentEditable
+  const generic = t => !t || /^(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—])([.。…]*)$/.test(t.trim())
+  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|自我描述|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|开发语言|紧急联系人|证明人|资料证明人|推荐人)$/
+
+  // Map controls to section headings in document order.
+  function experienceSections(controls) {
+    const map = new WeakMap(), pool = new Set(controls)
+    let title = ''
+    const headingSelector = labelSel + ',.title,[class*=Title],[class*=title],strong,b'
+    const standard = /^(?:实习经历|实习经验|工作经历|项目经历|项目经验|教育经历|教育背景|获奖信息|获奖经历|校园经历|家庭成员|语言能力|外语能力|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
+    for (const e of all(headingSelector + ',' + ctrl)) {
+      if (pool.has(e)) {
+        if (title) map.set(e, title)
+        continue
+      }
+      if (e.closest('nav,aside,[role=navigation],.t-popup,.t-dialog__ctx') || !e.matches(headingSelector)) continue
+      const text = e.textContent
+        .replace(/\s|[*＊]/g, '')
+        .replace(/无(实习经历|项目经历|获奖信息).*$/, '')
+        .replace(/[+＋]?(新增|添加|编辑|删除).*$/, '')
+      if (standard.test(text) && vis(e)) title = text
+      else if (e.matches('h1,h2,h3,h4,h5,h6,legend,[role=heading]') && vis(e) && text.length < 40 && text && !/第.{1,3}段/.test(text)) title = ''
+    }
+    // Anchor nearby fields when internship company prompt is explicit.
+    for (let i = 0; i < controls.length; i++) {
+      const e = controls[i]
+      if (!/^(请输入)?实习(公司|单位)(名称)?$/.test(e.placeholder || '')) continue
+      map.set(e, '实习经历')
+      for (let j = i + 1; j < Math.min(i + 12, controls.length); j++) {
+        const next = controls[j], hint = next.placeholder || ''
+        if (/项目名称|学校名称|实习公司|教育经历/.test(hint) || (map.get(next) && map.get(next) !== '实习经历')) break
+        if (/职位|岗位|时间|日期|描述|职责|工作内容|部门|实习|^年$|^月$/.test(hint)) map.set(next, '实习经历')
+        if (/描述|职责|工作内容/.test(hint)) break
+      }
+    }
+    return map
+  }
+
+  function section(e) {
+    for (let n = e; n && n !== document.body; n = n.parentElement) {
+      if (n.matches(area) && n.getAttribute('aria-label')) return n.getAttribute('aria-label')
+      for (let prev = n.previousElementSibling; prev; prev = prev.previousElementSibling) {
+        if (prev.matches(labelSel)) return prev.textContent.trim().slice(0, 60)
+        if (prev.childElementCount > 10 || prev.querySelector(ctrl)) continue
+        const t = prev.textContent.replace(/\s/g, '').replace(/[+＋]?(新增|添加|编辑|删除).*$/, '').replace(/^[*＊]/, '')
+        if (titles.test(t)) return t
+      }
+    }
+    return ''
+  }
+
+  function name(e, title) {
+    const wrapper = e.closest(jpPlatform.wrappers)
+    const hint = (e.placeholder || e.getAttribute('data-placeholder') || '').trim()
+
+    // When a single form item contains multiple non-radio inputs (e.g. "学习时间" start+end, "语言考试/等级" exam+score),
+    // prefer the control's own specific placeholder over the shared wrapper label.
+    if (wrapper && e.type !== 'radio') {
+      const peers = all('input:not([type=hidden],[type=radio],[type=checkbox],[type=file]),textarea,select', wrapper).filter(vis)
+      if (peers.length > 1 && hint && !generic(hint) && hint.length < 30) {
+        const cleaned = hint.replace(/^请(选择|输入|填写)/, '')
+        if (cleaned.length >= 2) return cleaned
+      }
+    }
+
+    const explicit = [
+      e.getAttribute('aria-label'),
+      labelText(e.labels?.[0]),
+      (e.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ').trim(),
+      scanData?.names.get(e),
+      wrapper?.querySelector(jpPlatform.labelSelectors)?.textContent
+    ]
+    let label = explicit.find(t => !generic(t))
+    if (!label && !generic(hint) && hint.length < 30 && !/^请/.test(hint)) label = hint
+    for (let n = e, i = 0; !label && n && n !== document.body && i < 6; i++, n = n.parentElement) {
+      const prev = n.previousElementSibling
+      if (!prev) continue
+      if (prev.matches(ctrl) || prev.querySelector(ctrl)) break
+      const t = prev.textContent.trim()
+      if (!generic(t) && t.length < 35 && !titles.test(t) && !prev.matches(labelSel)) label = t
+    }
+    if (!label && /^(工作经历|实习经历|项目经历)$/.test(title) && e.tagName === 'TEXTAREA' && hint === '内容') {
+      label = title === '项目经历' ? '项目描述' : '工作描述'
+    }
+    if (!label && /^(自我描述|其他关键信息)$/.test(title) && (rich(e) || e.tagName === 'TEXTAREA')) {
+      label = hint && /自我评价|补充信息/.test(hint) ? '自我评价' : title
+    }
+    return (label || hint || e.name || e.id || '未命名文本框').trim().slice(0, 120)
+  }
+
+  function group(title) {
+    return groups.find((g, i) => new RegExp(sectionNames[i], 'i').test(title)) || groups[0]
+  }
+
+  function education(list, title) {
+    const high = r => /高中|中学|中专/.test(r.学历 || r.学校名称)
+    const rank = r => ['高中', '中专', '专科', '大专', '本科', '硕士', '博士'].indexOf(r.学历)
+    return list
+      .filter(({ r }) => /高中|中学|中专/.test(title) || !high(r))
+      .filter(({ r }) => !/(从本科|本科起)/.test(title) || rank(r) >= 4)
+      .sort((a, b) => (/正序|先后|从早|由早|升序/.test(title) ? 1 : -1) * (rank(a.r) - rank(b.r) || String(a.r.入学时间).localeCompare(String(b.r.入学时间))))
+  }
+
+  function profileRows(g, title) {
+    const list = (profile[g] || []).map((r, i) => ({ r, i })).filter(({ r }) => Object.values(r).some(Boolean))
+    return g === groups[1] ? education(list, title) : list
+  }
+
+  function choice(e) {
+    const wrap = e.closest('label,.t-radio,.el-radio,.ant-radio-wrapper')
+    if (wrap) {
+      const t = labelText(wrap)
+      if (t) return t
+    }
+    return labelText(e.labels?.[0]) || e.value
+  }
+
+  const read = e => {
+    if (e.type === 'radio') return e.checked
+    if (rich(e)) return e.innerText
+    if (e.matches(jpPlatform.custom)) return jpPlatform.value(e)
+    return e.value
+  }
+
+  function normalized(e, v, key) {
+    const s = String(v).trim()
+    if (e.type === 'month' || e.type === 'date') {
+      const m = s.match(/^(\d{4})[-./年](\d\d?)(?:[-./月](\d\d?))?[日月]?$/)
+      if (!m || (e.type === 'date' && !m[3])) return null
+      return m[1] + '-' + m[2].padStart(2, '0') + (e.type === 'date' ? '-' + m[3].padStart(2, '0') : '')
+    }
+    if (e.tagName === 'SELECT') {
+      const opts = Array.from(e.options).filter(o => !o.disabled && (o.text.trim() === s || jobPilotAlias(key, o.text.trim(), s)))
+      const exact = opts.filter(o => o.text.trim() === s)
+      if (exact.length === 1) return exact[0].value
+      return opts.length === 1 ? opts[0].value : null
+    }
+    return s
+  }
+
+  function set(e, v, noBlur = false) {
+    if (rich(e)) {
+      e.innerText = v
+      e.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: v }))
+      e.dispatchEvent(new Event('change', { bubbles: true }))
+      return
+    }
+    if (e.type === 'radio') {
+      if (!e.checked) {
+        const box = e.closest('.t-radio,.el-radio,.ant-radio-wrapper')
+        if (box) {
+          box.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+          box.click()
+        } else {
+          e.click()
+        }
+      }
+      return
+    }
+    const proto = e instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : e instanceof HTMLSelectElement
+        ? HTMLSelectElement.prototype
+        : HTMLInputElement.prototype
+    const prev = e.value
+    const tracker = e._valueTracker
+    if (tracker) tracker.setValue(prev === v ? '' : prev)
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, v)
+    e.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: String(v) }))
+    e.dispatchEvent(new Event('change', { bubbles: true }))
+    if (!noBlur && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA')) {
+      e.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    }
+  }
+
+  const semantic = t => compact(t.normalize('NFKC')).replace(/^\d+[.、]/, '').replace(/\((必填项|选填项|非必填)\)$/, '')
+
+  function memoryKey(context, label) {
+    const t = semantic(label).replace(/[()（）?？,，、。·]/g, '')
+    if (generic(t) || !/^[\p{Script=Han}a-z0-9/]{2,36}$/u.test(t) || /未命名|密码|验证码|推荐人|证明人|上传|附件/.test(t)) return ''
+    return context + '|' + t
+  }
+
+  function summaryField(context, label, e, title) {
+    const t = semantic(label)
+    if (['基本资料', '教育经历'].includes(context)) {
+      const level = t.match(/本科|硕士|博士|大专|专科/) || title.match(/^(本科|硕士|博士|大专|专科)(?:阶段|教育|经历|$)/)
+      const k = /学院$|院系$/.test(t) ? '学院'
+        : /专业/.test(t) ? '专业名称'
+          : /学校|院校|高校|培养单位|教育机构/.test(t) ? '学校名称'
+            : forms.教育经历.find(x => isMatch(label, x))
+      if (k && level) {
+        const matches = profileRows('教育经历', '').filter(({ r }) => r.学历?.includes(level[0]))
+        return { g: '教育经历', k, row: matches.length === 1 ? matches[0] : null }
+      }
+      if (k === '学校名称' && /目前|当前|在读|取得最高学位|第一学历/.test(t)) {
+        let list = profileRows('教育经历', '')
+        const now = new Date().toISOString().slice(0, 7)
+        if (/目前|当前|在读/.test(t)) {
+          list = list.filter(({ r }) => r.入学时间 && r.入学时间.slice(0, 7) <= now && (/至今|在读/.test(r.毕业时间) || r.毕业时间?.slice(0, 7) >= now))
+        } else if (/取得最高学位/.test(t)) {
+          list = list.filter(({ r }) => r.学位 && /^\d{4}-\d\d/.test(r.毕业时间) && r.毕业时间.slice(0, 7) < now).slice(0, 1)
+        } else {
+          list = []
+        }
+        return { g: '教育经历', k, row: list.length === 1 ? list[0] : null }
+      }
+    }
+    if (context !== '基本资料') return
+    if (t === '职业资格证书') {
+      const names = profileRows('技能证书', '').map(x => x.r.证书名称).filter(v => v && /资格|从业|执业|注册/.test(v))
+      return { g: '技能证书', k: '证书名称', row: { r: { 证书名称: names.join('、') }, i: 0 } }
+    }
+    const degrees = ['小学', '初中', '高中', '中专', '大专', '专科', '本科', '硕士', '博士']
+    if (/^(本人)?最高(学历|学位|学历院校|学历毕业院校|学历专业)$/.test(t)) {
+      const rank = r => degrees.findLastIndex(x => r.学历?.includes(x))
+      const row = profileRows('教育经历', '').filter(x => rank(x.r) >= 0).sort((a, b) => rank(b.r) - rank(a.r))[0]
+      return { g: '教育经历', k: t.endsWith('学位') ? '学位' : t.endsWith('院校') ? '学校名称' : t.endsWith('专业') ? '专业名称' : '学历', row }
+    }
+    if (/^(最近|最近一家|上一家|上家)(公司|单位)(名称)?$|^最近一段(实习|实践)所在(机构|单位)$/.test(t)) {
+      const date = x => {
+        if (/至今|现在/.test(x.r.结束时间)) return Infinity
+        const m = String(x.r.结束时间 || x.r.开始时间 || '').match(/^(\d{4})(?:[-./年](\d{1,2}))?/)
+        return m ? Number(m[1]) * 100 + Number(m[2] || 0) : 0
+      }
+      const groupName = !/实习|实践/.test(t) && profileRows('工作经历', '').length ? '工作经历' : '实习经历'
+      const list = profileRows(groupName, '').filter(x => x.r.公司名称).sort((a, b) => date(b) - date(a))
+      return { g: groupName, k: '公司名称', row: list.length === 1 || (list.length > 1 && date(list[0]) > date(list[1])) ? list[0] : null }
+    }
+    if (/^(所在地|目前所在地|当前所在地|现居住城市)$/.test(t)) return { g: context, k: '现居地', row: { r: profile[context][0], i: 0 } }
+    if (t === '身份证' && (e.tagName === 'SELECT' || picker(e))) return { g: context, k: '证件类型', row: { r: profile[context][0], i: 0 } }
+  }
+
+  // ---- Codex Full-Page Planning (Phase 2) ----
+  let inferred = new Map(), identifying = false, matchNote = ''
+  const considered = new Set()
+  let inferLater, aiEnabled = false
+
+  function startMatching() {
+    aiEnabled = true
+    considered.clear()
+    clearTimeout(inferLater)
+    if (!identifying) infer()
+  }
+
+  function aiHints(f) {
+    const options = f.e.tagName === 'SELECT'
+      ? Array.from(f.e.options || []).map(o => o.text.trim()).filter(t => t && !generic(t)).slice(0, 12)
+      : f.e.type === 'radio'
+        ? all(`input[type=radio][name="${CSS.escape(f.e.name || '')}"]`).map(choice).filter(Boolean).slice(0, 8)
+        : []
+    const near = [...new Set(rows.filter(x => x.context === f.context && x.n === f.n && forms[x.context]?.includes(x.k)).map(x => x.k))].slice(0, 10)
+    const placeholder = (f.e.placeholder || '').trim().slice(0, 40)
+    return { near, options, placeholder }
+  }
+
+  async function infer() {
+    if (!aiEnabled || identifying || paused || !active || considered.size >= 200) return
+    const labels = [], keys = []
+    for (const f of rows) {
+      if (labels.length >= 60) break
+      if (f.k || !f.inferKey || considered.has(f.inferKey) || keys.includes(f.inferKey) || touched.has(f.e)) continue
+      if (f.context === '家庭成员') continue
+      if (read(f.e) && !f.part && !generic(String(read(f.e)))) continue
+
+      if (f.part) {
+        const { clue, index, total, layout } = f.part
+        if (clue && !/电话|身份证|地址|证件|家庭|联系人/.test(clue) && ['教育经历', '工作经历', '实习经历', '校园经历', '项目经历', '基本资料', '求职意向'].includes(f.context)) {
+          keys.push(f.inferKey)
+          labels.push({ g: f.context, label: clue, index, total, layout, record: f.n + 1, kind: 'date' })
+        }
+        continue
+      }
+
+      const rawLabel = f.label.replace(/[*＊]/g, '').trim()
+      if (!rawLabel || rawLabel.length > 40 || /密码|验证码|推荐人|证明人|内推|邀请码|银行卡/.test(rawLabel)) continue
+      if (/家属|父亲|母亲|亲属/.test(rawLabel) && !/任职/.test(rawLabel)) continue
+
+      keys.push(f.inferKey)
+      labels.push({
+        g: f.context,
+        label: rawLabel,
+        record: f.n + 1,
+        control: f.e.tagName === 'TEXTAREA' ? 'textarea' : (f.e.type || f.e.getAttribute('role') || 'text'),
+        ...aiHints(f)
+      })
+    }
+    if (!labels.length) return
+    keys.forEach(k => considered.add(k))
+    const v = version
+    identifying = true
+    logEvent('AI 正在分析 ' + labels.length + ' 个未识别字段…', 'run')
+    report()
+    try {
+      const matches = await call({ op: 'infer', labels })
+      if (v !== version || url !== location.href || paused) return
+      for (const { i, g, k } of matches) {
+        if (keys[i]) inferred.set(keys[i], { g: g || labels[i].g, k })
+      }
+      logEvent('AI 识别完成，新增匹配 ' + matches.length + ' 项', matches.length ? 'good' : 'info')
+    } catch {
+      if (v === version) {
+        aiEnabled = false
+        matchNote = 'AI 补充识别未完成，已保留本地填写结果'
+        logEvent('AI 补充识别未完成，已保留本地填写结果', 'warn')
+      }
+    } finally {
+      if (v === version) {
+        identifying = false
+        run()
+        report()
+      }
+    }
+  }
+
+  // ---- Split Date Parts ----
+  function unitOf(e) {
+    if (!['INPUT', 'SELECT'].includes(e.tagName) || ['date', 'month', 'radio', 'datetime-local'].includes(e.type)) return ''
+    const firstOpt = e.options?.[0]?.text
+    for (const x of [e.placeholder, e.getAttribute('aria-label'), firstOpt, e.name, e.id, labelText(e.labels?.[0])]) {
+      if (!x || /生日$|年月|月日|yyyy.*mm|year.*month|holiday|today/i.test(x)) continue
+      const m = compact(x).match(/(年份?|月份?|日|yyyy|mm|dd|year|month|day)$/)
+      if (m) return /^(年|year|yyyy)/.test(m[1]) ? '年' : /^(月|month|mm)/.test(m[1]) ? '月' : '日'
+    }
+    if (e.tagName === 'SELECT' && Array.from(e.options).filter(o => /^(19|20)\d\d年?$/.test(o.text.trim())).length > 2) return '年'
+    return ''
+  }
+
+  function dateParts(controls, sections) {
+    const result = new Map(), units = controls.map(unitOf)
+    for (let i = 0; i < controls.length;) {
+      const g = group(sections.get(controls[i]))
+      if (!units[i]) { i++; continue }
+      let end = i + 1
+      while (end < controls.length && units[end] && group(sections.get(controls[end])) === g) end++
+      const slots = []
+      for (let n = i; n < end; n++) {
+        if (n === i || units[n] === '年' || slots.at(-1).some(j => units[n] === units[j])) slots.push([])
+        slots.at(-1).push(n)
+      }
+      const range = g === '教育经历' ? ['入学时间', '毕业时间']
+        : ['实习经历', '工作经历', '项目经历', '校园经历'].includes(g) ? ['开始时间', '结束时间'] : null
+      slots.forEach((slot, index) => {
+        const e = controls[slot[0]]
+        const hint = [name(e, sections.get(e)), e.name, e.id, e.getAttribute('aria-label'), labelText(e.labels?.[0])].join(' ')
+        let k
+        if (range) {
+          if (/结束|终止|截止|离职|毕业|end|finish|graduat/i.test(hint)) k = range[1]
+          else if (/开始|起始|入职|入学|start|begin|enroll/i.test(hint)) k = range[0]
+          else if (slots.length % 2 === 0 && slot.map(j => units[j]).join('') === slots[index ^ 1].map(j => units[j]).join('')) k = range[index % 2]
+        } else if (g === '获奖经历') k = '获奖时间'
+        else if (g === '技能证书' && !/有效|到期/.test(hint)) k = '取得时间'
+        else if (g === '基本资料' && /出生|生日|birth/i.test(hint)) k = '出生日期'
+        else if (g === '求职意向' && /到岗|入职/.test(hint)) k = '到岗时间'
+        const clue = hint.match(/[\u4e00-\u9fff]{2,16}/)?.[0] || ''
+        for (const j of slot) result.set(controls[j], { k, unit: units[j], clue, index, total: slots.length, layout: units.slice(i, end).join('') })
+      })
+      i = end
+    }
+    return result
+  }
+
+  function partValue(e, value, unit) {
+    const m = String(value || '').trim().match(/^(\d{4})(?:[-./年 ]?(\d{1,2})(?:[-./月 ]?(\d{1,2}))?)?[年月日]?$/)
+    const part = m?.['年月日'.indexOf(unit) + 1]
+    if (!part || Number(part) < 1 || (unit === '月' && +part > 12) || (unit === '日' && +part > 31)) return ''
+    if (e.tagName === 'SELECT') {
+      const options = Array.from(e.options).filter(o => !o.disabled && Number(o.text.trim().replace(unit, '')) === Number(part))
+      if (options.length === 1) return options[0].text.trim()
+    }
+    return unit === '年' ? part : part.padStart(2, '0')
+  }
+
+  // ---- Page Inspection (Phase 1) ----
+  function inspect() {
+    fields = []; rows = []; todo = []; issues = []
+    const counts = {}, sets = new Map()
+    scanData = jpPlatform.scan(ctrl, vis)
+    const { controls } = scanData
+    const semanticSections = experienceSections(controls)
+    const sections = new Map(controls.map(e => {
+      const nearby = section(e), signal = semanticSections.get(e)
+      const fixed = /^(?:请输入)?实习(公司|单位)(名称)?$/.test(e.placeholder || '')
+      const title = (fixed || (signal === '实习经历' && /^(?:请输入|请选择)?(?:工作描述|职位|工作职位|开始时间|结束时间)$/.test(e.placeholder || '')))
+        ? '实习经历'
+        : (titles.test(nearby) || /证明人|紧急联系人|个人陈述|自我描述|自我评价|其他关键信息/.test(nearby))
+          ? nearby
+          : signal || scanData.sections.get(e) || nearby
+      return [e, title]
+    }))
+
+    const parts = dateParts(controls, sections)
+    const hasIntern = [...sections.values()].some(t => /实习/.test(t))
+
+    for (const e of controls) {
+      if (e.matches('[autocomplete=one-time-code]')) continue
+
+      // Skip phone country-code dropdown (+86) when a sibling phone input exists in the same form item
+      if (e.tagName === 'INPUT' && /^\+\d{1,4}$/.test((e.value || '').trim())) {
+        const w = e.closest(jpPlatform.wrappers)
+        if (w && all('input:not([type=hidden])', w).filter(vis).length > 1) continue
+      }
+
+      let title = sections.get(e), g = group(title), label = name(e, title)
+      if (hasIntern && g === '工作经历' && !profileRows(g, title).length && !e.required && !e.matches('[aria-required=true]') && !scanData.required.has(e) && !/[*＊]/.test(label) && !e.closest('.is-required,.required,.ant-form-item-required,.t-form__item--required')) continue
+      if (rich(e) && !desc.some(k => isMatch(label, k)) && !isMatch(label, '自我评价') && !/描述|职责|介绍|评价|动机|经历|为什么/.test(label)) continue
+
+      if (e.type === 'radio') {
+        const w = e.closest(jpPlatform.wrappers + ',[role=radiogroup],fieldset')
+        label = w?.querySelector(jpPlatform.labelSelectors + ',legend')?.textContent?.trim() || e.name
+      }
+
+      if (!label || /验证码|密码|推荐码|邀请码|内推人|搜索|captcha|password|otp/i.test(label)) continue
+      if (/紧急联系人/.test(title) && !label.includes('紧急')) label = /电话|手机/.test(label) ? '紧急联系电话' : /姓名/.test(label) ? '紧急联系人' : label
+      if (/推荐人|担保人|证明人|联系人信息|配偶|父亲|母亲|监护人|推荐关系|介绍人/.test(title) && !title.includes('紧急')) continue
+      if (/紧急联系人/.test(label) || label === '紧急联系电话') g = groups[0]
+
+      if (/^(实习经历|工作经历|项目经历|教育经历)$/.test(g) && /^(请选择|请输入)?(开始|结束)时间$/.test(e.placeholder || '')) {
+        label = e.placeholder.replace(/^请(选择|输入)/, '')
+      }
+      if (g === '基本资料' && /建议使用QQ邮箱/.test(label)) label = '邮箱'
+
+      let k = forms[g].find(x => isMatch(label, x))
+      if (!k && g === '实习经历' && /实习公司/.test(e.placeholder || '')) k = '公司名称'
+      if (!k && g === '实习经历' && /职位|岗位/.test(e.placeholder || '')) k = '职位名称'
+      if (!k && ['实习经历', '工作经历'].includes(g) && /工作描述|实习描述|工作职责/.test(e.placeholder || '')) k = '工作描述'
+      if (g === '教育经历' && semantic(label) === '单位名称') k = '学校名称'
+      if (g === '家庭成员' && semantic(label) === '单位名称') k = '工作单位'
+      const cleanLab = semantic(label)
+      if (!k && profile[g]?.[0]) {
+        const customKey = Object.keys(profile[g][0]).find(ck => !['__proto__', 'constructor', 'prototype'].includes(ck) && semantic(ck) === cleanLab && profile[g][0][ck])
+        if (customKey) k = customKey
+      }
+      if (!k && (g === '基本资料' || g === '求职意向')) {
+        for (const other of ['基本资料', '求职意向']) {
+          if (other === g || !profile[other]?.[0]) continue
+          const customKey = Object.keys(profile[other][0]).find(ck => !['__proto__', 'constructor', 'prototype'].includes(ck) && semantic(ck) === cleanLab && profile[other][0][ck])
+          if (customKey) { g = other; k = customKey; break }
+        }
+      }
+      if (!k && g === '家庭成员' && /^(家属单位|成员工作单位|所在单位|单位|公司)$/.test(label)) k = '工作单位'
+      if (!k && g === '家庭成员' && /^(家庭成员姓名|家属姓名)$/.test(label)) k = '姓名'
+      if (!k && g === '家庭成员' && /^(家庭成员电话|家属电话)$/.test(label)) k = '手机号'
+
+      // Cross-group fallback for common single-row groups placed inside 基本资料 or 语言能力
+      if (!k && g === groups[0]) {
+        for (const other of ['求职意向', '个人陈述']) {
+          k = forms[other].find(x => isMatch(label, x))
+          if (k) { g = other; break }
+        }
+      }
+      if (!k && g === '外语能力') {
+        const ck = forms['计算机技能'].find(x => isMatch(label, x))
+        if (ck) { g = '计算机技能'; k = ck }
+      }
+      if (!k && g === groups[0]) {
+        const candidates = repeat.filter(other => other !== '家庭成员').flatMap(other => forms[other].filter(x => isMatch(label, x)).map(x => [other, x]))
+        if (candidates.length === 1 && !['公司名称', '职位名称', '工作地点', '所属部门', '职务'].includes(candidates[0][1])) [g, k] = candidates[0]
+      }
+
+      const context = group(title), part = parts.get(e)
+      const rule = part ? '' : memoryKey(context, label)
+      const inferKey = part
+        ? JSON.stringify([context, part.layout, part.index, part.clue])
+        : JSON.stringify([context, semantic(label) || label, e.placeholder || '', e.type || e.getAttribute('role') || '', e.options?.length || 0])
+      const learned = rule && (profile._rules?.[rule] || (!k && jpLearned(profile._rules, context, label, rule)))
+      const summary = summaryField(context, label, e, title)
+
+      if (!k && g === context && context !== '家庭成员' && !/亲属|家属|父亲|母亲|联系人|推荐人|证明人/.test(label)) {
+        const hints = [e.name, e.id, e.placeholder].filter(Boolean).map(semantic)
+        const options = forms[context].filter(x => hints.some(t => isMatch(t, x)) && !/身份证|证件|地址|联系人|电话/.test(x))
+        if (options.length === 1) k = options[0]
+      }
+      if (summary) { g = summary.g; k = summary.k }
+      if (part) { g = context; k = part.k }
+      const auto = learned || (!k && inferred.get(inferKey))
+      const validAuto = auto?.g && (forms[auto.g]?.includes(auto.k) || (profile?.[auto.g]?.[0] && Object.hasOwn(profile[auto.g][0], auto.k)))
+      if (validAuto && (!repeat.includes(auto.g) || auto.g === context || auto.g === '计算机技能')) {
+        g = auto.g; k = auto.k
+      }
+      const learnedVal = (!k && learned?.val) ? learned.val : undefined
+
+      const override = mapped.get(e)
+      const standalone = !!summary && !auto && !override
+      if (override) { g = override.g; k = override.k }
+
+      if (e.type === 'radio') {
+        const wantedVal = !repeat.includes(g) ? profile[g]?.[0]?.[k] : undefined
+        const cLabel = choice(e)
+        const matchedRadio = k && wantedVal != null && wantedVal !== '' && (
+          compact(cLabel) === compact(wantedVal) ||
+          jobPilotAlias(k, cLabel, wantedVal) ||
+          jobPilotAlias(k, e.value, wantedVal)
+        )
+        if (!matchedRadio) continue
+      }
+
+      if (part) label = g + ' · ' + (k || part.clue || '日期') + ' · ' + part.unit
+      const key = (standalone ? '摘要' + semantic(label) : g) + '|' + (k || label) + (part ? part.unit : '')
+      let n = counts[key] || 0
+      counts[key] = n + 1
+      let id = key + '|' + n
+
+      const root = e.closest(area + (scanData.areas ? ',' + scanData.areas : ''))
+      const record = e.closest(jpPlatform.record) || (e.closest('tr')?.querySelectorAll(ctrl).length > 1 ? e.closest('tr') : null)
+      if (record && repeat.includes(g) && record.parentElement) {
+        const peers = Array.from(record.parentElement.children).filter(s => s.tagName === record.tagName && (s.matches(jpPlatform.record) || s.tagName === 'TR') && s.querySelector(ctrl) && vis(s))
+        if (peers.length > 1) { n = peers.indexOf(record); id = key + '|' + n }
+      }
+
+      const list = profileRows(g, title + ' ' + (root?.querySelector('small,p,.hint')?.textContent || ''))
+      let row = override ? { r: profile[g][override.index], i: override.index } : list[n]
+      if (!repeat.includes(g)) row = { r: profile[g]?.[0], i: 0 }
+      if (repeat.includes(g) && root && !standalone) {
+        if (!sets.has(root)) sets.set(root, { g, list, count: 0, root })
+        const block = sets.get(root)
+        block.count = Math.max(block.count, n + 1)
+      }
+      if (standalone) row = summary.row
+      if (part && repeat.includes(g)) label = label.replace(' · ', ' 第' + (n + 1) + '段 · ')
+
+      const f = {
+        uid, e, id, label, k, g, n, row, context, rule, inferKey, part, standalone, learnedVal,
+        required: scanData.required.has(e) || e.required || e.getAttribute('aria-required') === 'true' || /[*＊]/.test(label) ||
+          !!e.closest('.is-required,.ant-form-item-required,.required,.t-form__item--required') ||
+          !!e.closest(jpPlatform.wrappers)?.querySelector('.ant-form-item-required,.required,[class*=required-mark],.t-form__label--required,.form-item__required,.icon-cus-bitian')
+      }
+      rows.push(f)
+    }
+
+    // Anchor repeated records to existing school/company/person before falling back to order.
+    for (const g of repeat) {
+      const block = rows.filter(f => f.g === g && !f.standalone && !mapped.has(f.e))
+      const anchor = forms[g][0], used = new Set(), order = new Map()
+      for (const f of block.filter(f => f.k === anchor && f.e.value)) {
+        const val = f.e.tagName === 'SELECT' ? f.e.selectedOptions[0]?.text.trim() : f.e.value.trim()
+        let matches = (profile[g] || []).map((r, i) => ({ r, i })).filter(x => x.r[anchor] === val)
+        if (matches.length > 1) {
+          const disambiguate = { 教育经历: '学历', 实习经历: '职位名称', 工作经历: '职位名称', 外语能力: '考试名称', 家庭成员: '关系' }[g]
+          const e2 = block.find(a => a.n === f.n && a.k === disambiguate)?.e
+          const hint = e2?.selectedOptions?.[0]?.text?.trim() || e2?.value?.trim()
+          if (hint) {
+            const subset = matches.filter(x => x.r[disambiguate] === hint || jobPilotAlias(disambiguate, x.r[disambiguate], hint))
+            if (subset.length) matches = subset
+          }
+          if (matches.length > 1 && g === '外语能力') continue
+        }
+        if (matches.length === 1 && !used.has(matches[0].i)) { order.set(f.n, matches[0]); used.add(matches[0].i) }
+        else if (matches.length) order.set(f.n, null)
+      }
+      const rest = profileRows(g, block.length ? sections.get(block[0].e) + ' ' + (block[0].e.closest(area)?.querySelector('small,p,.hint')?.textContent || '') : '').filter(x => !used.has(x.i))
+      for (const f of block) {
+        if (!order.has(f.n)) order.set(f.n, rest.shift())
+        f.row = order.get(f.n)
+      }
+    }
+
+    for (const f of rows) {
+      const { e, k, g, id, row, label } = f
+      if (locked.has(id) || touched.has(e) || (e === document.activeElement && document.hasFocus())) continue
+      let val = k ? row?.r?.[k] : f.learnedVal
+      if ((val == null || val === '') && k) {
+        // Fallback: if built-in field is empty, check if user saved a custom field with the same semantic name in 基本资料/求职意向
+        for (const grp of ['基本资料', '求职意向']) {
+          const hit = profile?.[grp]?.[0] && Object.entries(profile[grp][0]).find(([ck, cv]) => cv && (ck === k || semantic(ck) === semantic(label)))
+          if (hit) { val = hit[1]; break }
+        }
+        if ((val == null || val === '') && k === '期望年薪' && profile?.求职意向?.[0]?.期望薪资 && !/月/.test(profile.求职意向[0].期望薪资)) {
+          val = profile.求职意向[0].期望薪资
+        }
+      }
+      if (!k && /^(应聘职位|应聘岗位|投递岗位|申请职位)$/.test(semantic(label)) && jd) {
+        val = jd.match(/(?:^|\n)\s*(?:岗位名称|职位名称|招聘岗位|应聘职位|岗位|职位)\s*[:：]\s*([^\n]{2,48})/u)?.[1]?.trim()
+      }
+      if (f.part) val = partValue(e, val, f.part.unit)
+      if (k === '证件类型' && picker(e) && !val && row?.r?.身份证号) val = '身份证'
+      if (k === '证件类型' && !val && row?.r?.身份证号 && e.tagName === 'SELECT') {
+        val = Array.from(e.options).find(o => /^(居民)?身份证$/.test(o.text.trim()))?.text.trim()
+      }
+      if (rich(e) && k && !desc.includes(k) && g !== '个人陈述') continue
+
+      if (desc.includes(k) || g === '个人陈述' || (!k && (rich(e) || e.tagName === 'TEXTAREA') && /如何|为什么|谈谈|动机|自我评价|个人优势|职业规划|应聘理由/.test(label))) {
+        if (desc.includes(k) && (!row || !repeat.includes(g))) {
+          issues.push({ id, label, why: '请在管理中心补充' + g })
+          continue
+        }
+        const detectLimit = () => {
+          if (e.maxLength > 0 && e.maxLength < 100000) return e.maxLength
+          const parseText = s => {
+            if (!s) return 0
+            const m = s.match(/(?:^|\D)\d+\s*\/\s*(\d{2,5})(?:\D|$)/)
+              || s.match(/(?:最多|不超过|限|限制|上限|还可输入|≤|<=)\s*(\d{2,5})\s*(?:个?字|字符)?/)
+              || s.match(/(\d{2,5})\s*(?:个?字|字符)\s*(?:以内|以下)/)
+              || s.match(/\d+\s*[-~～至到]\s*(\d{2,5})\s*(?:个?字|字符)/)
+            const n = m ? Number(m[1]) : 0
+            return (n >= 20 && n <= 50000) ? n : 0
+          }
+          const fromHint = parseText(e.placeholder) || parseText(label)
+          if (fromHint) return fromHint
+          const wrap = e.closest(jpPlatform.wrappers) || e.parentElement
+          if (wrap) {
+            const counter = Array.from(wrap.querySelectorAll('span,div,p,small')).find(el => {
+              const t = el.textContent?.trim() || ''
+              return t.length <= 24 && /\d+\s*\/\s*\d{2,5}|(?:最多|不超过|以内|还可输入)\s*\d{2,5}/.test(t)
+            })
+            if (counter) { const n = parseText(counter.textContent.trim()); if (n) return n }
+          }
+          return 0
+        }
+        const field = {
+          id,
+          label: desc.includes(k) ? g + ' ' + (row.i + 1) + ' · ' + label : label,
+          ref: g + (repeat.includes(g) ? row?.i ?? '缺失' : 0),
+          limit: detectLimit(),
+          auto: desc.includes(k)
+        }
+        fields.push(field)
+        const x = items.find(v => v.id === id && v.ref === field.ref)
+        if (x && (x.auto || x.ok)) {
+          val = x.text
+        } else {
+          if (x) issues.push({ id, label, why: '定制稿待确认' })
+          if (!field.auto || !val || g !== f.context || !forms[g].includes(k) || (read(e) && read(e) !== val) || (field.limit && val.length > field.limit)) {
+            if (!x && !read(e)) issues.push({ id, label, why: field.auto ? '暂无可填描述或超出字数' : '待生成或填写' })
+            continue
+          }
+        }
+      }
+
+      if (val == null || val === '') {
+        if (!read(e) || generic(String(read(e))) || (e.tagName === 'SELECT' && generic(e.selectedOptions[0]?.text))) {
+          issues.push({ id, label, why: k ? '资料缺失' : '未识别' })
+        }
+        continue
+      }
+      todo.push({ ...f, val })
+    }
+    return sets
+  }
+
+  // ---- Execution & Verification ----
+  const selectWait = new WeakMap()
+  function failure(f, why) { attempts.set(f.id, { e: f.e, why, label: f.label }) }
+
+  const { choose, picker, pendingPickers } = jobPilotWidgets({
+    all, vis, compact, set,
+    live: f => active && !paused && f.uid === uid && location.href === url && f.e.isConnected && !touched.has(f.e) && !locked.has(f.id) && rows.some(r => r.id === f.id && r.e === f.e),
+    finish(f, current, written) {
+      if (first === null) first = Math.round(performance.now() - start)
+      attempts.set(f.id, { e: f.e, want: current(), label: f.label, current, written })
+      const override = mapped.get(f.e)
+      if (f.rule && override && override.k === f.k && override.g === f.g) {
+        const target = { g: f.g, k: f.k }
+        call({ op: 'learn', key: f.rule, target }).then(() => { if (profile?._rules) profile._rules[f.rule] = target }).catch(() => {})
+      }
+    },
+    fail: failure,
+    report: () => { if (active && !paused) { verify(); report(); deferChecks() } }
+  })
+
+  function write(f) {
+    const { id, e, val } = f, old = attempts.get(id)
+    if (old?.why || old?.e === e || !e.isConnected || (e === document.activeElement && document.hasFocus()) || touched.has(e)) return
+    if (picker(e) && !rich(e)) {
+      if (f.k || f.part || f.learnedVal) choose(f)
+      else failure(f, '未识别的下拉选项')
+      return
+    }
+    if (e.matches('[role=combobox],[aria-autocomplete=list]') && e.tagName !== 'SELECT') {
+      failure(f, '请手动确认搜索选项')
+      return
+    }
+    const want = e.type === 'radio' ? true : normalized(e, val, f.k)
+    if (want === null && e.tagName === 'SELECT' && e.options.length <= 1) {
+      if (!selectWait.has(e)) {
+        selectWait.set(e, performance.now())
+        setTimeout(() => { if (e.isConnected && active && !paused) run() }, 2600)
+      }
+      if (performance.now() - selectWait.get(e) < 2500) {
+        issues.push({ id, label: f.label, why: '选项加载中' })
+        return
+      }
+    }
+    if (want === null || (e.maxLength > 0 && String(want).length > e.maxLength)) {
+      failure(f, '选项、日期或长度不匹配')
+      return
+    }
+    const before = read(e)
+    const hasErr = !!e.closest('.is-error,.ant-form-item-has-error,.has-error,.t-is-error,.form-item--error')
+    if (before !== want || hasErr) {
+      if (!changed.has(e)) changed.set(e, { before, id })
+      try { set(e, want) } catch { failure(f, '控件拒绝写入'); return }
+      changed.get(e).after = want
+    }
+    const asyncRadio = e.type === 'radio' && !!e.closest('.t-radio,.el-radio,.ant-radio-wrapper')
+    if ((!asyncRadio && read(e) !== want) || (e.validity && !e.validity.valid)) {
+      failure(f, '网页校验失败')
+      return
+    }
+    if (first === null) first = Math.round(performance.now() - start)
+    attempts.set(id, { e, want, label: f.label, written: before !== want })
+  }
+
+  function verify() {
+    for (const [id, a] of attempts) {
+      if (a.why || locked.has(id)) continue
+      if (
+        !a.e.isConnected ||
+        a.e.closest('.is-error,.ant-form-item-has-error,.has-error,.t-is-error,[aria-invalid=true]') ||
+        (a.current ? a.current() : read(a.e)) !== a.want ||
+        a.e.getAttribute('aria-invalid') === 'true' ||
+        (a.e.validity && !a.e.validity.valid)
+      ) {
+        a.why = '未保留或校验失败'
+      }
+    }
+    issues = issues.filter(x => x.why !== '与本人资料不一致')
+    for (const f of rows) {
+      if (f.g !== groups[0] || !['手机号', '邮箱'].includes(f.k) || !profile?.基本资料[0]?.[f.k]) continue
+      const normPhone = v => f.k === '手机号' ? v.replace(/[\s-]/g, '').replace(/^\+86/, '') : v.trim()
+      if (normPhone(f.e.value) !== normPhone(profile.基本资料[0][f.k])) {
+        if (!issues.some(x => x.id === f.id)) issues.push({ id: f.id, label: f.label, why: '与本人资料不一致' })
+      }
+    }
+  }
+
+  const requested = new Map()
+  function add(sets) {
+    const buttons = all('button,[role=button],a,span').filter(b =>
+      /^(?:[+＋])?(添加|新增|增加)(?:一段|一条)?(?:实习经历|实习经验|项目经历|工作经历|教育经历|校园经历|获奖信息|获奖经历)$/.test(b.textContent.replace(/\s/g, ''))
+    )
+    for (const b of buttons) {
+      const button = b.closest('button,[role=button],a') || b
+      if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
+      const g = group(button.textContent.trim())
+      const total = profileRows(g, '').length
+      const count = new Set(rows.filter(f => f.g === g && !f.standalone && f.k).map(f => f.n)).size
+      if (!total || count >= total || (requested.has(g) && requested.get(g) >= count)) continue
+      const container = button.closest('section,fieldset,.form-section') || button.parentElement
+      if (all('input[type=checkbox]:checked', container).some(c => labelText(c.labels?.[0]).includes('无' + g))) continue
+      requested.set(g, count)
+      button.click()
+      schedule()
+      return
+    }
+    for (const { g, list, count, root } of sets.values()) {
+      if (!count || count >= list.length || (requested.has(g) && requested.get(g) >= count)) continue
+      const btn = all('button,[role=button]', root).find(b =>
+        vis(b) && !b.disabled && b.type !== 'submit' &&
+        /^(添加|新增|增加)(一条|一段)?$/.test(b.textContent.trim().replace(/^[+＋]\s*/, '').replace(g, ''))
+      )
+      if (btn && additions.get(root) !== count) {
+        additions.set(root, count)
+        requested.set(g, count)
+        btn.click()
+        schedule()
+        return
+      }
+    }
+  }
+
+  function failed() {
+    return Array.from(attempts, ([id, a]) => ({ id, label: a.label, why: a.why })).filter(x => x.why)
+  }
+
+  function scanAttachments() {
+    const out = [], seen = new Set()
+    for (const inp of all('input[type=file]')) {
+      const wrap = inp.closest(jpPlatform.wrappers) || inp.closest('.file-uploader__wrapper,.el-upload,.ant-upload,.t-upload') || inp.parentElement
+      if (!wrap || seen.has(wrap) || !vis(wrap)) continue
+      seen.add(wrap)
+      const hasFile = (inp.files && inp.files.length > 0) ||
+        !!wrap.querySelector('.file-uploader__list-view > *,.el-upload-list__item,.ant-upload-list-item,.t-upload__card-item,.t-upload__single-name,[class*="file-item"]')
+      if (hasFile) continue
+      const labNode = wrap.querySelector(jpPlatform.labelSelectors) || wrap.previousElementSibling
+      let label = (labNode?.textContent || inp.getAttribute('aria-label') || '').replace(/[*＊\s]+/g, ' ').trim()
+      if (!label || /^(上传文件|上传|选择文件|附件)$/.test(label)) {
+        const up = wrap.parentElement?.closest(jpPlatform.wrappers)
+        const upLab = up?.querySelector(jpPlatform.labelSelectors)?.textContent?.replace(/[*＊\s]+/g, ' ').trim()
+        if (upLab) label = upLab
+      }
+      if (!label) label = '未命名附件'
+      label = label.slice(0, 48)
+      const required = !!(
+        inp.required || inp.getAttribute('aria-required') === 'true' ||
+        /必填/.test(wrap.textContent || '') ||
+        wrap.matches('.is-required,.ant-form-item-required,.t-form__item--required') ||
+        wrap.querySelector('.form-item__required,.icon-cus-bitian,.ant-form-item-required,.t-form__label--required,.required')
+      )
+      const accept = (inp.getAttribute('accept') || '').replace(/\./g, '').replace(/image\//g, '').replace(/application\//g, '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean).slice(0, 4).join('/')
+      const hint = /简历/.test(label) ? '准备 PDF/DOCX 简历' + (accept ? '（' + accept + '）' : '')
+        : /照片|头像|证件照/.test(label) ? '准备一寸/证件照片' + (accept ? '（' + accept + '）' : '')
+        : /成绩单/.test(label) ? '准备成绩单电子版' + (accept ? '（' + accept + '）' : '')
+        : /学位|学历|毕业|学信网/.test(label) ? '准备学历/学位或学籍证明' + (accept ? '（' + accept + '）' : '')
+        : /证书|资格|CPA|英语|四级|六级|雅思|托福/i.test(label) ? '准备相关证书扫描件/照片' + (accept ? '（' + accept + '）' : '')
+        : (accept ? '支持格式：' + accept : '请点击定位后手动选择文件')
+      out.push({ id: 'att-' + out.length, label, required, hint, el: wrap })
+    }
+    return out
+  }
+  let attachments = []
+  function info() {
+    const fail = failed()
+    const list = [...fail, ...issues.filter(i => !fail.some(x => x.id === i.id))]
+    for (const f of rows) {
+      if (list.some(x => x.id === f.id) || attempts.has(f.id)) continue
+      if (f.required && (!read(f.e) || generic(String(read(f.e))))) list.push({ id: f.id, label: f.label, why: '必填项仍为空' })
+    }
+    const reqSet = new Set(rows.filter(f => f.required).map(f => f.id))
+    for (const issue of list) {
+      issue.required = reqSet.has(issue.id) || issue.why === '与本人资料不一致' || rows.some(f => f.id === issue.id && f.g === '基本资料' && ['手机号', '邮箱'].includes(f.k))
+    }
+    attachments = scanAttachments()
+    const drafts = items.filter(x => fields.some(f => f.id === x.id && f.ref === x.ref)).map(x => {
+      const f = rows.find(r => r.id === x.id), a = attempts.get(x.id)
+      const status = !f ? '未找到对应栏位'
+        : a?.why ? '写入失败'
+          : (a?.e === f.e && f.e.isConnected && read(f.e) === x.text) ? '已写入网页'
+            : touched.has(f.e) ? '已手动修改'
+              : (x.auto || x.ok) ? '尚未写入' : '待确认'
+      return { ...x, status }
+    })
+    return {
+      platform: scanData?.platform || '通用',
+      scanned: rows.length,
+      picking: rows.some(f => pendingPickers.has(f.e)),
+      identifying, matchNote, uid, scope,
+      url: location.origin + location.pathname,
+      title: document.title.slice(0, 75),
+      active, paused, busy, error, version, ms, first,
+      written: [...attempts.values()].filter(a => !a.why && a.written).length,
+      success: attempts.size - fail.length,
+      failed: fail.length,
+      list, fields,
+      attachments: attachments.map(({ id, label, required, hint }) => ({ id, label, required, hint })),
+      question: drafts.length ? question : '',
+      jd, items: drafts, saved, learnedCount, learnedRecent: learnedRecent.slice(-5), activity: activity.slice(0, 12),
+      state: error ? '需要处理' : paused ? '已暂停' : busy ? '生成中' : !active ? '就绪' : identifying ? 'AI 规划中' : rows.some(f => pendingPickers.has(f.e)) ? '选择中' : list.length ? '未填或异常 ' + list.length : '本页已处理'
+    }
+  }
+
+  let last = ''
+  const savedRoots = new WeakSet()
+  function saveSections() {
+    if (!active || paused || busy || identifying || rows.some(f => pendingPickers.has(f.e)) || location.href !== url) return
+    verify()
+    for (const b of all('button[type=button]')) {
+      const root = b.closest('fieldset,section')
+      if (!root || savedRoots.has(root) || !vis(b) || b.disabled || !/^保存(本栏|此段|该条|教育经历|实习经历|项目经历|家庭成员)$/.test(b.textContent.trim())) continue
+      const inside = rows.filter(f => root.contains(f.e))
+      if (!inside.length || !inside.some(f => changed.has(f.e)) || inside.some(f => !attempts.has(f.id) || attempts.get(f.id).why || issues.some(x => x.id === f.id)) || root.querySelector(':invalid')) continue
+      savedRoots.add(root)
+      saved++
+      b.click()
+    }
+    report()
+  }
+
+  let saveTimer, checkTimer, lastAutoLog = ''
+  function autoArchive(state) {
+    const written = [...attempts.values()].filter(a => !a.why && a.written).length
+    if (!written && state !== '已投递') return
+    const snap = {
+      uid,
+      title: document.title.slice(0, 75),
+      url: location.origin + location.pathname,
+      jd,
+      items: fields.map(f => ({ ...f, text: read(rows.find(r => r.id === f.id)?.e || {}) || '' })).filter(x => x.text),
+      state,
+      time: Date.now()
+    }
+    const sig = state + '|' + snap.url + '|' + snap.title + '|' + snap.jd.length + '|' + snap.items.length
+    if (sig === lastAutoLog) return
+    lastAutoLog = sig
+    call({ op: 'autoArchive', value: snap }).catch(() => {})
+  }
+  function deferChecks() {
+    clearTimeout(saveTimer)
+    clearTimeout(checkTimer)
+    saveTimer = setTimeout(saveSections, 650)
+    checkTimer = setTimeout(() => { if (active && !paused && url === location.href) { verify(); report(); autoArchive('待提交') } }, 1650)
+  }
+
+  function report() {
+    const data = info(), key = JSON.stringify(data)
+    if (last === key) return
+    last = key
+    call({ op: 'status', info: data, since }).catch(() => {})
+    const running = active && !paused && (busy || identifying || data.picking)
+    const statusText = error ? '出错了'
+      : paused ? '已暂停'
+      : !active ? '准备就绪'
+      : busy ? 'AI 定制中…'
+      : identifying ? 'AI 规划中…'
+      : data.picking ? '选择选项中…'
+      : data.list.length ? '已填 ' + data.written + ' · 待 ' + data.list.length
+      : '已填 ' + data.written + ' 项'
+    const stateCls = error ? 'err'
+      : running ? 'running'
+      : (active && !paused && !data.list.length) ? 'done'
+      : (active && !paused && data.list.length) ? 'warn'
+      : ''
+    badge.title = 'JobPilot · ' + statusText
+    badge.className = 'fab' + (stateCls ? ' ' + stateCls : '')
+    barStatusTxt.textContent = statusText
+    barStatus.className = 'status' + (stateCls ? ' ' + stateCls : '')
+    if (running) {
+      barGo.dataset.act = 'pause'
+      barGo.className = 'go running'
+      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="1"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="1"/></svg><span>暂停</span>'
+    } else if (paused) {
+      barGo.dataset.act = 'pause'
+      barGo.className = 'go'
+      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="M4.2 2.8a.8.8 0 0 1 1.22-.68l8 5.2a.8.8 0 0 1 0 1.36l-8 5.2A.8.8 0 0 1 4.2 13.2V2.8z"/></svg><span>继续</span>'
+    } else if (active && data.failed) {
+      barGo.dataset.act = 'retry'
+      barGo.className = 'go warn'
+      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 3v2.8h-2.8"/></svg><span>重试</span>'
+    } else if (active && !data.list.length) {
+      barGo.dataset.act = 'start'
+      barGo.className = 'go done'
+      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3 3L12.8 4.8"/></svg><span>已完成</span>'
+    } else {
+      barGo.dataset.act = 'start'
+      barGo.className = 'go'
+      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="M4.2 2.8a.8.8 0 0 1 1.22-.68l8 5.2a.8.8 0 0 1 0 1.36l-8 5.2A.8.8 0 0 1 4.2 13.2V2.8z"/></svg><span>一键填写</span>'
+    }
+  }
+
+  function run() {
+    if (!active || paused || location.href !== url) return
+    const sets = inspect()
+    const visibleIds = new Set(rows.map(f => f.id))
+    for (const id of attempts.keys()) if (!visibleIds.has(id)) attempts.delete(id)
+    for (const f of todo) write(f)
+    verify()
+    ms = Math.round(performance.now() - start)
+    report()
+    add(sets)
+    if (customizing && !inFlight) queueDrafts()
+    if (aiEnabled && !identifying && rows.some(f => !f.k && f.inferKey && !considered.has(f.inferKey))) {
+      clearTimeout(inferLater)
+      inferLater = setTimeout(infer, 180)
+    }
+    deferChecks()
+  }
+
+  function schedule() {
+    if (!active || paused) return
+    clearTimeout(timer)
+    timer = setTimeout(run, 90)
+  }
+
+  async function begin(manual) {
+    if (!scope) await detect()
+    if (!scope) throw Error('未发现网申页面')
+    start = performance.now()
+    profile = await call({ op: 'profile', scope, manual })
+    if (!profile) return
+    error = ''
+    active = true
+    paused = false
+    first = null
+    logEvent('开始扫描并填写当前页面…', 'run')
+    run()
+    setTimeout(run, 350)
+  }
+
+  // ---- JD Tailoring Queue (Phase 3) ----
+  let customizing = false, inFlight = false, draftTimer
+  const dispatched = new Set()
+  const binding = f => JSON.stringify([f.id, f.ref])
+
+  function queueDrafts() {
+    if (!customizing || inFlight || paused || !active || !jd) return
+    const next = () => fields.filter(f => !dispatched.has(binding(f)) && rows.some(r => r.id === f.id && r.e.isConnected && !touched.has(r.e)))
+    if (!next().length) {
+      if (!fields.length && !dispatched.size && !matchNote) matchNote = '本页没有可定制的输入框，已跳过文案生成。'
+      return
+    }
+    if (draftTimer) return
+    busy = true
+    const v = version
+    draftTimer = setTimeout(() => {
+      draftTimer = null
+      if (v !== version || !active || paused || location.href !== url) {
+        if (v === version) { busy = false; report() }
+        return
+      }
+      const targets = next()
+      if (!targets.length) { busy = false; report(); return }
+      targets.forEach(f => dispatched.add(binding(f)))
+      if (matchNote.startsWith('本页没有')) matchNote = ''
+      inFlight = true
+      logEvent('正在调用 AI 定制 ' + targets.length + ' 项经历/开放题…', 'run')
+      call({ op: 'generate', version: v, jd, fields: targets }).catch(() => {
+        if (v === version) { busy = false; inFlight = false; error = '生成中断'; logEvent('AI 定制生成中断', 'warn'); report() }
+      })
+    }, 650)
+  }
+
+  function generate(text) {
+    if (!text.trim()) throw Error('请粘贴岗位要求')
+    clearTimeout(draftTimer)
+    draftTimer = null
+    dispatched.clear()
+    inFlight = false
+    busy = false
+    customizing = true
+    jd = text
+    version++
+    items = []
+    question = ''
+    error = ''
+    identifying = false
+    matchNote = ''
+    startMatching()
+    queueDrafts()
+    report()
+  }
+
+  function reset() {
+    clearTimeout(draftTimer)
+    draftTimer = null
+    dispatched.clear()
+    customizing = false
+    inFlight = false
+    requested.clear()
+    inferred.clear()
+    considered.clear()
+    aiEnabled = false
+    clearTimeout(inferLater)
+    identifying = false
+    matchNote = ''
+    active = false
+    paused = false
+    version++
+    busy = false
+    error = ''
+    items = []
+    question = ''
+    issues = []
+    fields = []
+    rows = []
+    attempts.clear()
+    locked.clear()
+    changed.clear()
+    mapped.clear()
+  }
+
+  // ---- Command Handler ----
+  async function command(m) {
+    if (m.version != null && m.version !== version) return
+    if (m.op === 'theme') { syncDockTheme(m.theme); return }
+    if (m.op === 'snapshot') {
+      return { ...info(), items: fields.map(f => ({ ...f, text: read(rows.find(r => r.id === f.id)?.e || {}) || '' })).filter(x => x.text) }
+    }
+    switch (m.op) {
+      case 'start':
+        paused = false
+        start = performance.now()
+        first = null
+        if (!active) await begin(true)
+        else {
+          profile = await call({ op: 'profile', manual: true, scope })
+          for (const [id, a] of attempts) if (!a.why) attempts.delete(id)
+          run()
+        }
+        if (!identifying && !busy) startMatching()
+        break
+      case 'pause':
+        paused = !paused
+        if (!paused) run()
+        break
+      case 'retry':
+        profile = await call({ op: 'profile', manual: true, scope })
+        requested.clear()
+        for (const x of failed()) if (!locked.has(x.id)) attempts.delete(x.id)
+        start = performance.now()
+        run()
+        break
+      case 'undo':
+        paused = true
+        for (const [e, a] of changed) if (e.isConnected && !touched.has(e) && read(e) === a.after && e.type !== 'radio') set(e, a.before)
+        changed.clear()
+        attempts.clear()
+        break
+      case 'generateNow':
+        if (!m.jd.trim()) throw Error('请粘贴岗位要求')
+        if (m.uid && m.uid !== uid) throw Error('页面已切换，请重新粘贴')
+        paused = false
+        jd = m.jd
+        if (!active) await begin(true)
+        else {
+          profile = await call({ op: 'profile', manual: true, scope })
+          run()
+        }
+        if (location.href !== url || (m.uid && m.uid !== uid)) return
+        generate(m.jd)
+        break
+      case 'draft':
+        inFlight = false
+        busy = false
+        for (const x of m.items) {
+          if (!dispatched.has(binding(x)) && customizing) continue
+          items = items.filter(old => binding(old) !== binding(x))
+          items.push(x)
+          attempts.delete(x.id)
+        }
+        question = m.question || question
+        logEvent('AI 定制完成，返回 ' + m.items.length + ' 项文案', 'good')
+        run()
+        break
+      case 'error':
+        busy = false
+        inFlight = false
+        error = m.error
+        queueDrafts()
+        break
+      case 'apply': {
+        const x = items.find(v => v.id === m.id)
+        if (!x || !fields.some(f => binding(f) === binding(x))) throw Error('网页栏目已变化，请检查对应栏位')
+        x.text = m.text
+        x.ok = true
+        attempts.delete(x.id)
+        run()
+        break
+      }
+      case 'locate': {
+        const f = rows.find(r => r.id === m.id)
+        if (f) {
+          f.e.scrollIntoView({ block: 'center' })
+          f.e.focus()
+          f.e.animate([{ outline: '3px solid #ff9800' }, { outline: '3px solid transparent' }], 2000)
+        }
+        break
+      }
+      case 'locateAttach': {
+        const a = attachments.find(x => x.id === m.id)
+        if (a?.el) {
+          a.el.scrollIntoView({ block: 'center' })
+          a.el.animate([{ outline: '3px solid #d97706' }, { outline: '3px solid transparent' }], 2200)
+        }
+        break
+      }
+      case 'map': {
+        profile = await call({ op: 'profile', manual: true, scope })
+        const f = rows.find(r => r.id === m.id)
+        const hasKey = f && (forms[m.g]?.includes(m.k) || (profile?.[m.g]?.[m.index || 0] && Object.hasOwn(profile[m.g][m.index || 0], m.k)))
+        if (hasKey) {
+          const target = { g: m.g, k: m.k }
+          mapped.set(f.e, m)
+          locked.delete(f.id)
+          touched.delete(f.e)
+          attempts.delete(f.id)
+          if (f.rule) {
+            await call({ op: 'learn', key: f.rule, target }).catch(() => {})
+            if (profile?._rules) profile._rules[f.rule] = target
+          }
+          run()
+        }
+        break
+      }
+      case 'state':
+        if (active && !paused) verify()
+        return info()
+    }
+    report()
+    return info()
+  }
+
+  chrome.runtime.onMessage.addListener((m, s, reply) => {
+    command(m).then(value => reply({ value }), e => reply({ error: e.message }))
+    return true
+  })
+
+  // Passive learning (inspired by 求职方舟): detect fields manually filled/selected by the user
+  // (including custom dropdowns that don't fire native change events) and learn either a profile mapping
+  // or a reusable non-sensitive constant answer.
+  const sensitiveLabel = /密码|验证码|推荐码|邀请码|内推|身份证|证件号|手机号|电话|邮箱|住址|详细地址|银行卡|学号|证明人|联系人|推荐人|姓名|日期|时间|公司|学校|院校|项目|职位|岗位/
+  function recordLearned(rule, target, displayLabel) {
+    const sig = rule + '=' + JSON.stringify(target)
+    if (learnedSent.has(sig)) return
+    learnedSent.add(sig)
+    if (profile?._rules) profile._rules[rule] = target
+    learnedCount++
+    const tag = (displayLabel || rule.split('|')[1]) + ' → ' + (target.val != null ? target.val : target.k)
+    if (!learnedRecent.includes(tag)) learnedRecent.push(tag)
+    logEvent('自动学习：' + tag, 'good')
+    showPageTip('✓ 已自动学习：' + tag)
+    call({ op: 'learn', key: rule, target }).catch(() => {})
+    report()
+  }
+  function learnFieldValue(f, rawValue) {
+    if (!f?.rule || !profile || f.part || rich(f.e) || f.e.tagName === 'TEXTAREA') return
+    if (['家庭成员', '个人陈述'].includes(f.context)) return
+    const val = String(rawValue || '').trim()
+    if (!val || val.length > 60 || generic(val)) return
+    // 1. Try matching an existing profile field (skip 1-char yes/no like 是/否 so unrelated yes/no questions store their own answer)
+    if (val.length >= 2 && !/^(是|否|有|无)$/.test(val)) {
+      const searchGroups = [...new Set([f.context, '基本资料', '求职意向'])]
+      for (const grp of searchGroups) {
+        if (!forms[grp] || grp === '家庭成员' || grp === '个人陈述') continue
+        const hits = forms[grp].filter(k => !desc.includes(k) && profile[grp]?.some(r => r[k] && (r[k] === val || jobPilotAlias(k, r[k], val))))
+        if (hits.length === 1) {
+          if (grp === f.g && hits[0] === f.k) return // already mapped accurately
+          recordLearned(f.rule, { g: grp, k: hits[0] }, f.label)
+          return
+        }
+      }
+    }
+    // 2. If unmatched OR matched a missing-data field (and non-sensitive), remember as a reusable constant answer
+    const profileMissing = !f.k || !(f.row?.r?.[f.k])
+    if (profileMissing && !sensitiveLabel.test(f.label) && !/\d{11,18}/.test(val) && !/@/.test(val)) {
+      if (profile._rules?.[f.rule]?.val === val) return
+      recordLearned(f.rule, { val }, f.label)
+    }
+  }
+  let learnDebounce
+  function scheduleLearn() {
+    clearTimeout(learnDebounce)
+    learnDebounce = setTimeout(passiveLearn, 1200)
+  }
+  function passiveLearn() {
+    if (!active || paused || !profile || location.href !== url) return
+    for (const f of rows) {
+      if (!f.rule || !f.e.isConnected || f.e === document.activeElement) continue
+      const a = attempts.get(f.id)
+      // Only learn from fields JobPilot did NOT successfully write itself (or user edited)
+      if (a && !a.why && !touched.has(f.e)) continue
+      const hostVal = jpPlatform.value(f.e.closest(jpPlatform.hosts))
+      const curVal = f.e.tagName === 'SELECT'
+        ? f.e.selectedOptions[0]?.text?.trim()
+        : (f.e.type === 'radio' ? (f.e.checked ? choice(f.e) : '') : String(read(f.e) || hostVal || '').trim())
+      if (!curVal || generic(curVal)) continue
+      learnFieldValue(f, curVal)
+    }
+  }
+  setInterval(passiveLearn, 4000)
+
+  function userEdit(ev) {
+    if (!ev.isTrusted || !ev.target.matches?.(ctrl + ',' + jpPlatform.custom)) return
+    touched.add(ev.target)
+    const f = rows.find(r => r.e === ev.target)
+    if (f) {
+      locked.add(f.id)
+      attempts.delete(f.id)
+      if (ev.type === 'change' && f.rule && !rich(f.e) && f.e.type !== 'radio') {
+        const value = (f.e.tagName === 'SELECT' ? f.e.selectedOptions[0]?.text : f.e.value)?.trim()
+        learnFieldValue(f, value)
+      }
+    }
+    schedule()
+    scheduleLearn()
+  }
+
+  document.addEventListener('input', userEdit, true)
+  document.addEventListener('change', userEdit, true)
+  document.addEventListener('click', ev => {
+    if (ev.isTrusted && active) scheduleLearn()
+    const b = ev.target.closest?.('button,a,[role=button]')
+    if (ev.isTrusted && active && b) {
+      const txt = b.textContent.replace(/\s+/g, '')
+      if (/^(下一步|保存并下一步|继续填写|提交|预览并提交|确认提交|提交简历|提交申请|投递|立即投递|确认投递|完成投递|暂存|保存)$/.test(txt)) {
+        passiveLearn()
+        if (/^(提交|预览并提交|确认提交|提交简历|提交申请|投递|立即投递|确认投递|完成投递)$/.test(txt)) {
+          autoArchive('已投递')
+          showPageTip('✓ 已自动记录本次投递')
+        } else {
+          autoArchive('待提交')
+        }
+        if (/^(下一步|保存并下一步|继续填写)$/.test(txt)) call({ op: 'next', scope, jd })
+      }
+    }
+  }, true)
+
+  // Floating Obsidian icon launcher <-> Glacier quick control bar + non-blocking mini toast
+  const mount = document.createElement('div')
+  const shadow = mount.attachShadow({ mode: 'closed' })
+  const dock = document.createElement('div')
+  dock.className = 'dock'
+  const badge = document.createElement('button')
+  const bar = document.createElement('div')
+  const barGo = document.createElement('button')
+  const barStatus = document.createElement('span')
+  const barStatusDot = document.createElement('i')
+  const barStatusTxt = document.createElement('em')
+  const barSep = document.createElement('span')
+  const barActs = document.createElement('span')
+  const barPanel = document.createElement('button')
+  const barFold = document.createElement('button')
+  const pageTip = document.createElement('div')
+  pageTip.className = 'tip'
+  badge.type = 'button'
+  badge.className = 'fab'
+  badge.title = 'JobPilot · 点击展开快捷控制条'
+  badge.setAttribute('aria-label', '展开 JobPilot 快捷控制条')
+  badge.innerHTML = '<svg viewBox="0 0 512 512" width="48" height="48" aria-hidden="true"><defs><linearGradient id="jpBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#282a2f"/><stop offset="100%" stop-color="#0d0e11"/></linearGradient><linearGradient id="jpRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="38%" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.1"/></linearGradient><linearGradient id="jpFold" x1="0" y1="0" x2="0.85" y2="1"><stop offset="0%" stop-color="#141519"/><stop offset="48%" stop-color="#cfd4dc"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs><rect x="0" y="0" width="512" height="512" rx="115" ry="115" fill="url(#jpBg)"/><rect x="2" y="2" width="508" height="508" rx="113" ry="113" fill="none" stroke="url(#jpRim)" stroke-width="5"/><polygon points="310,278 338,248 416,338 362,338" fill="url(#jpFold)"/><polygon points="96,338 256,166 338,248 266,326 226,326 280,264 256,238 152,338" fill="#ffffff"/><path d="M362 92 C366 136 380 150 424 154 C380 158 366 172 362 216 C358 172 344 158 300 154 C344 150 358 136 362 92 Z" fill="#ffffff"/></svg><span class="dot"></span>'
+  bar.className = 'bar'
+  barGo.type = 'button'
+  barGo.className = 'go'
+  barGo.dataset.act = 'start'
+  barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="M4.2 2.8a.8.8 0 0 1 1.22-.68l8 5.2a.8.8 0 0 1 0 1.36l-8 5.2A.8.8 0 0 1 4.2 13.2V2.8z"/></svg><span>一键填写</span>'
+  barStatus.className = 'status'
+  barStatusTxt.textContent = '准备就绪'
+  barStatus.append(barStatusDot, barStatusTxt)
+  barSep.className = 'sep'
+  barActs.className = 'acts'
+  barPanel.type = 'button'
+  barPanel.className = 'ic panel-btn'
+  barPanel.title = '打开完整侧边栏（按岗定制 / 处理待填项）'
+  barPanel.setAttribute('aria-label', '打开完整侧边栏')
+  barPanel.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M12.5 3.5v13"/></svg><span>定制面板</span>'
+  barFold.type = 'button'
+  barFold.className = 'ic'
+  barFold.title = '收起为图标'
+  barFold.setAttribute('aria-label', '收起为图标')
+  barFold.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L13 10l-4.5 4.5"/></svg>'
+  barActs.append(barPanel, barFold)
+  bar.append(barGo, barStatus, barSep, barActs)
+  dock.append(bar, badge)
+  shadow.innerHTML = '<style>@keyframes jpHalo{0%,100%{box-shadow:0 8px 22px rgba(0,0,0,0.28),0 0 0 0 rgba(245,158,11,0.48)}50%{box-shadow:0 10px 26px rgba(0,0,0,0.34),0 0 0 7px rgba(245,158,11,0)}}@keyframes jpPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}@keyframes jpPop{0%{transform:scale(0.92)}60%{transform:scale(1.06)}100%{transform:scale(1)}}.dock{position:fixed;right:20px;bottom:16%;z-index:2147483646;display:flex;align-items:center;justify-content:flex-end;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif}.fab{position:relative;width:48px;height:48px;padding:0;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,0.26),0 2px 6px rgba(0,0,0,0.14);transition:transform .2s cubic-bezier(0.22,1,0.36,1),box-shadow .2s ease,opacity .18s ease}.fab svg{width:48px;height:48px;display:block;border-radius:12px}.fab:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 12px 28px rgba(0,0,0,0.32),0 3px 8px rgba(0,0,0,0.16)}.fab:active{transform:scale(0.95)}.dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.25);opacity:0;transform:scale(0.6);transition:opacity .2s,transform .2s,background .2s}.fab.running{animation:jpHalo 1.5s ease-in-out infinite}.fab.running .dot{opacity:1;transform:scale(1);background:#f59e0b}.fab.done{animation:jpPop .36s cubic-bezier(0.22,1,0.36,1)}.fab.done .dot{opacity:1;transform:scale(1);background:#10b981}.fab.warn .dot{opacity:1;transform:scale(1);background:#0ea5e9}.fab.err .dot{opacity:1;transform:scale(1);background:#ef4444}.bar{display:flex;align-items:center;gap:10px;height:44px;padding:4px 6px 4px 5px;border-radius:999px;background:rgba(255,255,255,0.92);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(15,23,42,0.08);box-shadow:0 12px 32px rgba(15,23,42,0.12),0 2px 6px rgba(15,23,42,0.05),inset 0 1px 0 rgba(255,255,255,0.88);transform-origin:right center;opacity:0;transform:translateX(10px) scale(0.94);pointer-events:none;position:absolute;right:0;transition:opacity .2s cubic-bezier(0.22,1,0.36,1),transform .24s cubic-bezier(0.22,1,0.36,1),background .2s,border-color .2s}.dock.dark .bar{background:rgba(20,22,28,0.92);border-color:rgba(255,255,255,0.12);box-shadow:0 14px 36px rgba(0,0,0,0.52),0 2px 8px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}.dock.open .bar{opacity:1;transform:translateX(0) scale(1);pointer-events:auto;position:relative}.dock.open .fab{opacity:0;transform:scale(0.84);pointer-events:none;position:absolute;right:0}.go{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px 0 11px;border:0;border-radius:999px;background:linear-gradient(180deg,#1a84f8 0%,#0b63d1 100%);color:#fff;font:600 13px/1 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(11,99,209,0.28),inset 0 1px 0 rgba(255,255,255,0.28);transition:transform .14s ease,filter .16s ease,box-shadow .16s ease,background .2s ease}.go:hover{filter:brightness(1.06);box-shadow:0 4px 12px rgba(11,99,209,0.36),inset 0 1px 0 rgba(255,255,255,0.32)}.go:active{transform:scale(0.96)}.go.running{background:linear-gradient(180deg,#f59e0b 0%,#d97706 100%);box-shadow:0 2px 8px rgba(217,119,6,0.28),inset 0 1px 0 rgba(255,255,255,0.28)}.go.done{background:linear-gradient(180deg,#10b981 0%,#059669 100%);box-shadow:0 2px 8px rgba(5,150,105,0.28),inset 0 1px 0 rgba(255,255,255,0.26)}.go.warn{background:linear-gradient(180deg,#0ea5e9 0%,#0284c7 100%);box-shadow:0 2px 8px rgba(2,132,199,0.28),inset 0 1px 0 rgba(255,255,255,0.28)}.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:#334155;white-space:nowrap;max-width:170px;font-variant-numeric:tabular-nums}.status em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.status i{width:6px;height:6px;border-radius:50%;flex:none;background:#0ea5e9}.dock.dark .status{color:#cbd5e1}.status.running{color:#b45309}.status.running i{background:#f59e0b;animation:jpPulse 1.2s ease-in-out infinite}.dock.dark .status.running{color:#fbbf24}.status.done{color:#047857}.status.done i{background:#10b981}.dock.dark .status.done{color:#34d399}.status.warn i{background:#0ea5e9}.status.err{color:#dc2626}.status.err i{background:#ef4444}.dock.dark .status.err{color:#f87171}.sep{width:1px;height:18px;background:rgba(15,23,42,0.1);flex:none}.dock.dark .sep{background:rgba(255,255,255,0.12)}.acts{display:inline-flex;align-items:center;gap:4px;margin-left:-2px}.ic{width:30px;height:30px;padding:0;border:0;border-radius:999px;background:transparent;color:#475569;display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s,transform .14s}.dock.dark .ic{color:#94a3b8}.ic:hover{background:rgba(15,23,42,0.06);color:#0f172a}.dock.dark .ic:hover{background:rgba(255,255,255,0.1);color:#f8fafc}.ic:active{transform:scale(0.92)}.panel-btn{width:auto;height:30px;padding:0 11px 0 9px;display:inline-flex;align-items:center;gap:5px;background:rgba(11,99,209,0.09);color:#0b63d1;font:600 12.5px/1 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;white-space:nowrap}.dock.dark .panel-btn{background:rgba(56,189,248,0.16);color:#7dd3fc}.panel-btn:hover{background:rgba(11,99,209,0.16);color:#084fb0}.dock.dark .panel-btn:hover{background:rgba(56,189,248,0.26);color:#bae6fd}.tip{position:fixed;right:20px;bottom:calc(16% + 56px);max-width:290px;background:rgba(15,18,24,0.94);backdrop-filter:blur(12px);color:#fff;padding:8px 13px;border-radius:11px;font:400 13px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.24);z-index:2147483646;opacity:0;transform:translateY(6px) scale(0.97);pointer-events:none;transition:opacity .22s,transform .22s cubic-bezier(0.22,1,0.36,1)}.tip.on{opacity:1;transform:translateY(0) scale(1)}</style>'
+  shadow.append(pageTip, dock)
+  const dockMQ = window.matchMedia('(prefers-color-scheme: dark)')
+  let dockTheme = 'system'
+  const syncDockTheme = m => {
+    dockTheme = m || 'system'
+    const dark = dockTheme === 'dark' || (dockTheme === 'system' && dockMQ.matches)
+    dock.classList.toggle('dark', dark)
+  }
+  call({ op: 'theme' }).then(syncDockTheme).catch(() => syncDockTheme('system'))
+  dockMQ.addEventListener('change', () => { if (dockTheme === 'system') syncDockTheme('system') })
+  let tipTimer
+  function showPageTip(text) {
+    pageTip.textContent = text
+    pageTip.classList.add('on')
+    clearTimeout(tipTimer)
+    tipTimer = setTimeout(() => pageTip.classList.remove('on'), 2800)
+  }
+
+  badge.onclick = ev => {
+    if (!ev.isTrusted) return
+    dock.classList.add('open')
+  }
+  barFold.onclick = ev => {
+    if (!ev.isTrusted) return
+    dock.classList.remove('open')
+  }
+  barPanel.onclick = ev => {
+    if (!ev.isTrusted) return
+    call({ op: 'open' }).catch(() => {})
+    report()
+  }
+  barGo.onclick = ev => {
+    if (!ev.isTrusted) return
+    const act = barGo.dataset.act || 'start'
+    command({ op: act }).catch(e => { error = e.message; report() })
+  }
+
+  async function detect() {
+    const heading = document.querySelector('h1')?.textContent?.trim() || ''
+    scope = location.origin + '|' + location.pathname + '|' + heading.slice(0, 70) + '|' + document.title.slice(0, 90)
+    const params = new URLSearchParams(location.search)
+    for (const k of ['company', 'companyId', 'tenant', 'tenantId', 'orgId', 'corpId', 'brand']) {
+      if (params.has(k)) scope += '|' + k + '=' + params.get(k)
+    }
+    const eligible = all(ctrl + ',' + jpPlatform.custom).filter(vis).length >= 1 &&
+      /网申|招聘|简历|申请|应聘|求职|教育经历|实习经历|投递|resume|application/i.test(document.title + ' ' + document.body.innerText.slice(0, 2500))
+    if (!eligible) return
+    if (!mount.isConnected) document.documentElement.append(mount)
+    if (active) return
+    const prev = await call({ op: 'ready', scope })
+    if (prev) jd = prev
+    report()
+  }
+
+  let scanTimer
+  new MutationObserver(records => {
+    if (location.href !== url) {
+      reset()
+      uid = crypto.randomUUID()
+      url = location.href
+      jd = ''
+      mount.remove()
+    }
+    if (active) {
+      if (records.some(r => r.type === 'attributes' && r.attributeName === 'aria-invalid')) { verify(); report() }
+      if (records.some(r => r.target !== mount && [...r.addedNodes, ...r.removedNodes].some(n => n.nodeType === 1))) schedule()
+    } else if (!mount.isConnected) {
+      clearTimeout(scanTimer)
+      scanTimer = setTimeout(() => detect().catch(() => {}), 150)
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-invalid'] })
+
+  detect().catch(e => { error = e.message; report() })
+})()
