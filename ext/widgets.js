@@ -261,6 +261,60 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
         calInp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
         return true
       }
+      // Generic Chinese year-month calendar panel (e.g. Moka sd-DatePicker: << 1990年 >> + 一月..十二月)
+      const cnMonths = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
+      const monthRe = /^(?:[1-9]|1[0-2]|一|二|三|四|五|六|七|八|九|十|十一|十二)月$/
+      const findMonthCells = () => all('td,div,span,li,button,a', box).filter(el => {
+        if (!available(el)) return false
+        const t = el.textContent.replace(/\s+/g, '')
+        return monthRe.test(t) && !Array.from(el.children).some(c => monthRe.test(c.textContent.replace(/\s+/g, '')))
+      })
+      const findYearEl = () => all('div,span,button,a,p,h1,h2,h3,h4', box).find(el => {
+        if (!vis(el)) return false
+        const t = el.textContent.replace(/\s+/g, '')
+        return /^\d{4}年?$/.test(t) && !Array.from(el.children).some(c => /^\d{4}年?$/.test(c.textContent.replace(/\s+/g, '')))
+      })
+      if (findMonthCells().length >= 6 && findYearEl()) {
+        const targetYear = +m[1], targetMonth = +m[2]
+        for (let step = 0; step < 60 && valid(); step++) {
+          const yearEl = findYearEl()
+          if (!yearEl) return false
+          const curYear = parseInt(yearEl.textContent, 10)
+          if (curYear === targetYear) break
+          const yrRect = yearEl.getBoundingClientRect()
+          let header = yearEl.parentElement, prevBtn = null, nextBtn = null
+          for (let up = 0; up < 3 && header && box.contains(header); up++, header = header.parentElement) {
+            const btns = all('button,a,[role=button],span,i,div,svg', header).filter(el => {
+              if (!available(el) || el === yearEl || el.contains(yearEl) || yearEl.contains(el)) return false
+              const r = el.getBoundingClientRect()
+              if (r.width < 6 || r.height < 6 || r.width > 64 || r.height > 64) return false
+              return Math.abs((r.top + r.bottom) / 2 - (yrRect.top + yrRect.bottom) / 2) < 28
+            })
+            const outer = btns.filter(b => !btns.some(p => p !== b && p.contains(b)))
+            const lefts = outer.filter(b => b.getBoundingClientRect().right <= yrRect.left + 8).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+            const rights = outer.filter(b => b.getBoundingClientRect().left >= yrRect.right - 8).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)
+            if (lefts.length && rights.length) { prevBtn = lefts[0]; nextBtn = rights[0]; break }
+          }
+          const btn = targetYear < curYear ? prevBtn : nextBtn
+          if (!btn) return false
+          btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+          btn.click()
+          const changed = await wait(() => {
+            const y = findYearEl()
+            return y && parseInt(y.textContent, 10) !== curYear
+          }, 350, valid)
+          if (!changed) return false
+        }
+        const finalYear = findYearEl()
+        if (!finalYear || parseInt(finalYear.textContent, 10) !== targetYear) return false
+        const hit = findMonthCells().find(el => {
+          const s = norm(el.textContent).replace(/月$/, '')
+          return +s === targetMonth || cnMonths[targetMonth - 1] === s
+        })
+        if (!hit) return false
+        clickCell(hit)
+        return true
+      }
       return false
     }
 

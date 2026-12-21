@@ -487,7 +487,8 @@
       if (e.matches('[autocomplete=one-time-code]')) continue
 
       // Skip phone country-code dropdown (+86) when a sibling phone input exists in the same form item
-      if (e.tagName === 'INPUT' && /^\+\d{1,4}$/.test((e.value || '').trim())) {
+      const dispVal = (e.value || jpPlatform.value(e.closest(jpPlatform.hosts)) || '').trim()
+      if (e.tagName === 'INPUT' && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"]'))) {
         const w = e.closest(jpPlatform.wrappers)
         if (w && all('input:not([type=hidden])', w).filter(vis).length > 1) continue
       }
@@ -554,7 +555,8 @@
       const inferKey = part
         ? JSON.stringify([context, part.layout, part.index, part.clue])
         : JSON.stringify([context, semantic(label) || label, e.placeholder || '', e.type || e.getAttribute('role') || '', e.options?.length || 0])
-      const learned = rule && (profile._rules?.[rule] || (!k && jpLearned(profile._rules, context, label, rule)))
+      const coreIdentity = g === '基本资料' && ['手机号', '邮箱', '姓名', '身份证号', '出生日期'].includes(k)
+      const learned = !coreIdentity && rule && (profile._rules?.[rule] || (!k && jpLearned(profile._rules, context, label, rule)))
       const summary = summaryField(context, label, e, title)
 
       if (!k && g === context && context !== '家庭成员' && !/亲属|家属|父亲|母亲|联系人|推荐人|证明人/.test(label)) {
@@ -1305,6 +1307,7 @@
   function learnFieldValue(f, rawValue) {
     if (!f?.rule || !profile || f.part || rich(f.e) || f.e.tagName === 'TEXTAREA') return
     if (['家庭成员', '个人陈述'].includes(f.context)) return
+    if (f.k && forms[f.g]?.includes(f.k) && !profile._rules?.[f.rule]) return
     const val = String(rawValue || '').trim()
     if (!val || val.length > 60 || generic(val)) return
     // 1. Try matching an existing profile field (skip 1-char yes/no like 是/否 so unrelated yes/no questions store their own answer)

@@ -55,7 +55,7 @@ const jpPlatform = (() => {
   const wrappers = [
     '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item',
     '.form-item', '.formItem', '.field', '.form-group', '.apply-item',
-    '.field-item', '.form-cell-inner', '.form-row', 'dl'
+    '.field-item', '.form-cell-inner', '.form-row', 'dl', '[class^="apply-field-"]'
   ].join(',')
 
   const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,label,.label,.form-label,dt,[class*=field-label]'
