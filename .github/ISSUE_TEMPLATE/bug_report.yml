@@ -1,0 +1,35 @@
+name: Bug 反馈
+description: 报告填写失败、下拉/日期控件异常、界面问题或其他 Bug
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！**提交前请务必遮挡截图或文本中的真实姓名、手机号、邮箱、身份证号等隐私信息。**
+  - type: input
+    id: version
+    attributes:
+      label: JobPilot 版本号
+      description: 可在 edge://extensions 或管理中心左下角查看
+      placeholder: 例如：0.7.28
+    validations:
+      required: true
+  - type: input
+    id: site
+    attributes:
+      label: 出问题的招聘网站 / 平台
+      placeholder: 例如：某公司校招官网（北森 / 腾讯 / Moka / 自研）
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与复现步骤
+      placeholder: 哪个字段没填上或行为异常？点「一键填写」还是「按当前 JD 开始填写」？
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错提示或脱敏截图（可选）
+      placeholder: 可直接粘贴报错文字或拖拽脱敏后的截图

@@ -1,0 +1,26 @@
+name: 网站适配 / 功能建议
+description: 申请适配新的招聘系统，或提出新功能与体验改进想法
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出任何改进想法！**请勿上传含个人隐私的页面或截图。**
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 建议类型
+      options:
+        - 新增招聘平台适配
+        - 功能改进 / 新功能
+        - 界面与交互体验
+        - 文档 / 使用教程
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 具体描述
+      placeholder: 目标网站域名/ATS 名称，或你希望增加什么功能、解决什么痛点？
+    validations:
+      required: true

@@ -1,7 +1,25 @@
-# JobPilot · 纯本地 AI 智能网申引擎
+<div align="center">
 
-> **一份简历，投遍大厂，每份都是专岗定制。**  
-> 集「毫秒快填 · 专岗定制 · 自动学习 · 离线快照」于一体，免会员、免 Key 复用本机 AI，隐私 100% 归你。
+<img src="ext/icons/logo.svg" width="76" alt="JobPilot Logo" />
+
+# JobPilot v0.7.28
+
+**一份简历，投遍大厂，每份都是专岗定制。**  
+集「毫秒快填 · 专岗定制 · 自动学习 · 离线快照」于一体，免会员、免 Key 复用本机 AI，隐私 100% 归你。
+
+![GitHub Stars](https://img.shields.io/github/stars/CAKERZOUJIE/JobPilot?style=social)
+![Version](https://img.shields.io/badge/version-v0.7.28-0b63d1)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Edge](https://img.shields.io/badge/Edge-MV3-0078D7?logo=microsoftedge&logoColor=white)
+![Issues](https://img.shields.io/github/issues/CAKERZOUJIE/JobPilot)
+![Last Commit](https://img.shields.io/github/last-commit/CAKERZOUJIE/JobPilot)
+![License](https://img.shields.io/badge/License-MITNC--1.0-1f2937)
+
+本地运行 · 自动脱敏 · 多模型兼容 · 多平台适配
+
+如果 JobPilot 对你有帮助，欢迎 **Star 项目**；想及时获取新版本，可点击右上角 **Watch → Custom → Releases**。
+
+</div>
 
 ---
 
