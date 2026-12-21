@@ -182,7 +182,7 @@ async function route(m,s){
        '请尽量把每个字段分为两类处理：'+
        '1) matches（优先）：能直接对应资料库某个固定字段时返回 {"i":0,"g":"教育经历","k":"学校名称"}，便于后续跨站复用记忆。'+
        '2) answers（直答推导）：没有单个对应字段、但能从 facts 明确计算或合理推导出的客观值（如年龄、毕业届别、是否在读、最高学历毕业院校中文全称、有无实习、是否通过四六级、语言读写/听说等级、期望城市等），直接返回 {"i":1,"val":"值","reason":"简短依据"}。'+
-       '要求：若字段提供 options（非空），answers 中的 val 必须与 options 之一完全一致；仅用 facts 中有依据的事实，绝不编造；完全没有依据或无关字段（如内推码、作品集链接、信息名称）直接跳过。'+
+       '要求：若字段提供 options（非空），answers 中的 val 必须与 options 之一完全一致；带有 noAnswer:true 的多段经历字段只允许放进 matches 映射，严禁放进 answers 推导；仅用 facts 中有依据的事实，绝不编造；完全没有依据或无关字段（如内推码、作品集链接、信息名称）直接跳过。'+
        '只返回 JSON：{"matches":[...],"answers":[...]}。'+
        'date 类型字段只允许映射到时间/日期字段或返回合规日期。'+
        JSON.stringify({today,allowed,facts:compactFacts,labels:m.labels})
@@ -199,7 +199,7 @@ async function route(m,s){
      const answers=(Array.isArray(result.answers)?result.answers:[]).map(x=>{
        if(!Number.isInteger(x?.i)||!m.labels[x.i]||mappedIdx.has(x.i))return null
        const lab=m.labels[x.i]
-       if(deny.test(lab.label||''))return null
+       if(lab.noAnswer||deny.test(lab.label||''))return null
        const val=String(x.val??'').trim()
        if(!val||val.length>60)return null
        if(lab.options?.length&&!lab.options.includes(val))return null

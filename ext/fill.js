@@ -316,7 +316,7 @@
 
   async function infer() {
     if (!aiEnabled || identifying || paused || !active || considered.size >= 200) return
-    const labels = [], keys = []
+    const labels = [], keys = [], fieldIds = []
     for (const f of rows) {
       if (labels.length >= 60) break
       if (f.k || !f.inferKey || considered.has(f.inferKey) || keys.includes(f.inferKey) || touched.has(f.e)) continue
@@ -327,7 +327,8 @@
         const { clue, index, total, layout } = f.part
         if (clue && !/电话|身份证|地址|证件|家庭|联系人/.test(clue) && ['教育经历', '工作经历', '实习经历', '校园经历', '项目经历', '基本资料', '求职意向'].includes(f.context)) {
           keys.push(f.inferKey)
-          labels.push({ g: f.context, label: clue, index, total, layout, record: f.n + 1, kind: 'date' })
+          fieldIds.push(f.id)
+          labels.push({ g: f.context, label: clue, index, total, layout, record: f.n + 1, kind: 'date', noAnswer: true })
         }
         continue
       }
@@ -336,12 +337,15 @@
       if (!rawLabel || rawLabel.length > 40 || /密码|验证码|推荐人|证明人|内推|邀请码|银行卡/.test(rawLabel)) continue
       if (/家属|父亲|母亲|亲属/.test(rawLabel) && !/任职/.test(rawLabel)) continue
 
+      const noAnswer = repeat.includes(f.context) && !f.standalone && ['教育经历', '实习经历', '工作经历', '项目经历', '校园经历', '获奖经历'].includes(f.context)
       keys.push(f.inferKey)
+      fieldIds.push(f.id)
       labels.push({
         g: f.context,
         label: rawLabel,
         record: f.n + 1,
         control: f.e.tagName === 'TEXTAREA' ? 'textarea' : (f.e.type || f.e.getAttribute('role') || 'text'),
+        ...(noAnswer ? { noAnswer: true } : {}),
         ...aiHints(f)
       })
     }
@@ -360,8 +364,8 @@
         if (keys[i]) inferred.set(keys[i], { g: g || labels[i].g, k })
       }
       for (const a of answers) {
-        if (!keys[a.i] || !a.val) continue
-        derived.set(keys[a.i], { val: a.val, reason: a.reason || '' })
+        if (!fieldIds[a.i] || !a.val || labels[a.i]?.noAnswer) continue
+        derived.set(fieldIds[a.i], { val: a.val, reason: a.reason || '' })
         logEvent('AI 推导：' + (labels[a.i]?.label || '') + ' → ' + a.val + (a.reason ? '（' + a.reason + '）' : ''), 'good')
       }
       const total = matches.length + answers.length
@@ -566,8 +570,6 @@
         g = auto.g; k = auto.k
       }
       const learnedVal = (!k && learned?.val) ? learned.val : undefined
-      const derivedEntry = !k && !learnedVal ? derived.get(inferKey) : undefined
-      const derivedVal = derivedEntry?.val
 
       const override = mapped.get(e)
       const standalone = !!summary && !auto && !override
@@ -622,6 +624,8 @@
       }
       if (standalone) row = summary.row
       if (part && repeat.includes(g)) label = label.replace(' · ', ' 第' + (n + 1) + '段 · ')
+      const derivedEntry = !k && !learnedVal ? derived.get(id) : undefined
+      const derivedVal = derivedEntry?.val
 
       const f = {
         uid, e, id, label, k, g, n, row, context, rule, inferKey, part, standalone, learnedVal, derivedVal,
