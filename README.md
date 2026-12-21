@@ -2,13 +2,13 @@
 
 <img src="ext/icons/logo.svg" width="76" alt="JobPilot Logo" />
 
-# JobPilot v0.7.31
+# JobPilot v0.7.33
 
 **一份简历，投遍大厂，每份都是专岗定制。**  
 集「毫秒快填 · 专岗定制 · 自动学习 · 离线快照」于一体，免会员、免 Key 复用本机 AI，隐私 100% 归你。
 
 ![GitHub Stars](https://img.shields.io/github/stars/CAKERZOUJIE/JobPilot?style=social)
-![Version](https://img.shields.io/badge/version-v0.7.31-0b63d1)
+![Version](https://img.shields.io/badge/version-v0.7.33-0b63d1)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Edge](https://img.shields.io/badge/Edge-MV3-0078D7?logo=microsoftedge&logoColor=white)
 ![Issues](https://img.shields.io/github/issues/CAKERZOUJIE/JobPilot)
