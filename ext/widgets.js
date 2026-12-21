@@ -579,7 +579,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       }
       if (!valid()) return
       // Let React/Vue commit the selection before blurring the input
-      await wait(() => matches(current()), handledByBeisen ? 500 : 280, valid)
+      await wait(() => matches(current()), (handledByBeisen || host.matches?.('[class*="sd-Select-"]')) ? 500 : 280, valid)
       if (!valid()) return
       e.blur()
       if (!await wait(committed, 650, valid)) return valid() && fail(f, '未确认选中，或网页未保留')

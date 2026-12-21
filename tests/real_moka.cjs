@@ -47,11 +47,18 @@ const server = http.createServer((req, res) => {
     const p = await ctx.newPage()
     await p.goto('http://127.0.0.1:' + server.address().port + '/')
     await p.evaluate(() => {
-      // Simulate Moka sd-Dropdown options for year/month selectors and sibling +添加 button
+      // Simulate Moka sd-Dropdown options: update .sd-Input-display-value (even when input.value stays empty)
+      // AND auto-fill sibling 月 to "1" when selecting 年 (matching real live Moka behavior!)
       const years = Array.from({ length: 12 }, (_, i) => String(2019 + i))
       const months = Array.from({ length: 12 }, (_, i) => String(i + 1))
+      const setDisplay = (inp, val) => {
+        const disp = inp.closest('label')?.querySelector('[class*="sd-Input-display-value"]')
+        if (disp) disp.textContent = val
+        inp.value = val
+      }
       for (const inp of document.querySelectorAll('.month-range-select input[placeholder="年"], .month-range-select input[placeholder="月"]')) {
-        const opts = inp.placeholder === '年' ? years : months
+        const isYear = inp.placeholder === '年'
+        const opts = isYear ? years : months
         const box = inp.closest('[class*="sd-Select-container"]') || inp.parentElement
         box.addEventListener('click', () => {
           document.querySelectorAll('.jp-moka-pop').forEach(x => x.remove())
@@ -62,7 +69,19 @@ const server = http.createServer((req, res) => {
             const item = document.createElement('div')
             item.className = 'sd-Menu-content-item-mock'
             item.textContent = opt
-            item.addEventListener('click', () => { inp.value = opt; pop.remove() })
+            item.addEventListener('click', () => {
+              setDisplay(inp, opt)
+              if (isYear) {
+                inp.removeAttribute('placeholder')
+                const pair = inp.closest('[class*="item-"]')?.nextElementSibling
+                const mInp = pair?.querySelector('input')
+                if (mInp && !mInp.value) {
+                  setDisplay(mInp, '1')
+                  mInp.removeAttribute('placeholder')
+                }
+              }
+              pop.remove()
+            })
             pop.append(item)
           }
           document.body.append(pop)
@@ -96,7 +115,7 @@ const server = http.createServer((req, res) => {
     const data = await p.evaluate(() => {
       const dates = [...document.querySelectorAll('.month-range-select')].map(el => {
         const t = el.closest('[class^="apply-field-"]')?.querySelector('[class^="title-"]')?.textContent?.trim()
-        return t + ': [' + [...el.querySelectorAll('input[placeholder="年"],input[placeholder="月"]')].map(i => i.value).join(', ') + ']'
+        return t + ': [' + [...el.querySelectorAll('input[type=text]')].map(i => i.value).join(', ') + ']'
       })
       const projDuty = [...document.querySelectorAll('textarea[placeholder="项目中职责"]')].map(x => x.value)
       const compSkills = [...document.querySelectorAll('input[placeholder="技能类别"]')].map(x => x.value)
@@ -107,6 +126,8 @@ const server = http.createServer((req, res) => {
     console.log('DATES:\n  ' + data.dates.join('\n  '))
     console.log('项目中职责:', data.projDuty)
     console.log('技能类别 rows:', data.compSkills)
+    console.log('DATE/VALUE ISSUES:', finalState.list.filter(x => /2021|2025|2026|宁夏|天津|金融|本科|硕士|^1$|日期/.test(x.label)).map(x => x.label + ' -> ' + x.why))
+    assert(!finalState.list.some(x => /^(1|2021|2025|2026)$/.test(x.label)), '值文本绝不能被误读成字段标签: ' + JSON.stringify(finalState.list.map(x => x.label)))
 
     assert(data.dates.some(d => d === '就读时间: [2021, 9, 2025, 6]'), '教育就读时间应为 2021-9 至 2025-6，实际: ' + data.dates.join(' | '))
     assert(data.dates.some(d => d === '起止时间: [2026, 11, 2027, 1]'), '实习起止时间应为 2026-11 至 2027-1')

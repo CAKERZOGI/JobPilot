@@ -31,6 +31,7 @@ const jpPlatform = (() => {
     '.atsx-select-selection-item',
     '.t-select__single',
     '.t-tag-input .t-tag',
+    '[class*="sd-Input-display-value"]',
     '[data-selected-label]'
   ].join(',')
 
@@ -132,7 +133,8 @@ const jpPlatform = (() => {
         }
       }
       const own = e.closest(wrappers)
-      const labelNode = label || e.labels?.[0] || own?.querySelector(labelSelectors)
+      const nativeLabel = e.labels?.[0] && !(e.labels[0].contains(e) && e.labels[0].matches('[class*="sd-Input-container"],[class*="sd-Select-container"]')) ? e.labels[0] : null
+      const labelNode = label || nativeLabel || own?.querySelector(labelSelectors)
       if (labelNode && !names.has(e)) {
         const text = labelNode.textContent.trim()
         if (text) names.set(e, text)

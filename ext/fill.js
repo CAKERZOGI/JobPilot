@@ -52,8 +52,9 @@
 
   function labelText(l) {
     if (!l) return ''
+    if (l.matches?.('[class*="sd-Input-container"],[class*="sd-Select-container"]')) return ''
     const copy = l.cloneNode(true)
-    copy.querySelectorAll('input,select,textarea').forEach(n => n.remove())
+    copy.querySelectorAll('input,select,textarea,[class*="sd-Input-display-value"],.ant-select-selection-item,.el-select__selected-item,.phoenix-select__tipWrapper,.t-select__single').forEach(n => n.remove())
     return copy.textContent.trim()
   }
 
@@ -124,9 +125,9 @@
 
     const explicit = [
       e.getAttribute('aria-label'),
+      scanData?.names.get(e),
       labelText(e.labels?.[0]),
       (e.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ').trim(),
-      scanData?.names.get(e),
       wrapper?.querySelector(jpPlatform.labelSelectors)?.textContent
     ]
     let label = explicit.find(t => !generic(t))
@@ -375,6 +376,21 @@
   // ---- Split Date Parts ----
   function unitOf(e) {
     if (!['INPUT', 'SELECT'].includes(e.tagName) || ['date', 'month', 'radio', 'datetime-local'].includes(e.type)) return ''
+    // Moka .month-range-select puts [年, 月] pairs inside span > div[class*="item-"] wrappers;
+    // detect unit reliably by position even after Moka auto-fills "1" or hides placeholder.
+    const mrs = e.closest?.('.month-range-select')
+    if (mrs && e.tagName === 'INPUT') {
+      const ph = compact(e.placeholder || '')
+      if (/^(年|yyyy|year)$/.test(ph)) return '年'
+      if (/^(月|mm|month)$/.test(ph)) return '月'
+      const item = e.closest('[class*="item-"]')
+      if (item && item.parentElement) {
+        const siblings = Array.from(item.parentElement.children).filter(c => c.matches('[class*="item-"]'))
+        const idx = siblings.indexOf(item)
+        if (idx === 0) return '年'
+        if (idx === 1) return '月'
+      }
+    }
     const firstOpt = e.options?.[0]?.text
     for (const x of [e.placeholder, e.getAttribute('aria-label'), firstOpt, e.name, e.id, labelText(e.labels?.[0])]) {
       if (!x || /生日$|年月|月日|yyyy.*mm|year.*month|holiday|today/i.test(x)) continue
@@ -568,10 +584,11 @@
       if (record && repeat.includes(g) && record.parentElement) {
         const peers = Array.from(record.parentElement.children).filter(s => s.tagName === record.tagName && (s.matches(jpPlatform.record) || s.tagName === 'TR') && s.querySelector(ctrl) && vis(s))
         if (peers.length > 1) { n = peers.indexOf(record); id = key + '|' + n }
-      } else if (repeat.includes(g) && blockWrap && !standalone) {
-        // When a single Moka/generic block contains multiple fields mapped to the same key (e.g. 项目描述 + 项目中职责)
-        // or two distinct blocks share one profile group (e.g. 专业技能 & 计算机技能), count records within each block.
-        const multiRows = all('[class^="apply-fields-"]', blockWrap).filter(vis)
+      } else if (repeat.includes(g) && e.closest('[class^="apply-block-"]') && !standalone) {
+        // On Moka, count repeat rows within the enclosing apply-block so sibling blocks sharing one profile group
+        // (e.g. 专业技能 & 计算机技能) or dual fields sharing one key (e.g. 项目描述 + 项目中职责) stay aligned.
+        const mokaBlock = e.closest('[class^="apply-block-"]')
+        const multiRows = all('[class^="apply-fields-"]', mokaBlock).filter(vis)
         const myRow = e.closest('[class^="apply-fields-"]')
         if (multiRows.length > 1 && myRow) {
           n = multiRows.indexOf(myRow)
