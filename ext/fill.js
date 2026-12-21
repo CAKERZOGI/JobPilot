@@ -291,8 +291,8 @@
     if (t === '身份证' && (e.tagName === 'SELECT' || picker(e))) return { g: context, k: '证件类型', row: { r: profile[context][0], i: 0 } }
   }
 
-  // ---- Codex Full-Page Planning (Phase 2) ----
-  let inferred = new Map(), identifying = false, matchNote = ''
+  // ---- AI Hybrid Field Mapping & Direct Derivation (Phase 2) ----
+  let inferred = new Map(), derived = new Map(), identifying = false, matchNote = ''
   const considered = new Set()
   let inferLater, aiEnabled = false
 
@@ -352,12 +352,22 @@
     logEvent('AI 正在分析 ' + labels.length + ' 个未识别字段…', 'run')
     report()
     try {
-      const matches = await call({ op: 'infer', labels })
+      const res = await call({ op: 'infer', labels })
       if (v !== version || url !== location.href || paused) return
+      const matches = Array.isArray(res) ? res : (Array.isArray(res?.matches) ? res.matches : [])
+      const answers = Array.isArray(res?.answers) ? res.answers : []
       for (const { i, g, k } of matches) {
         if (keys[i]) inferred.set(keys[i], { g: g || labels[i].g, k })
       }
-      logEvent('AI 识别完成，新增匹配 ' + matches.length + ' 项', matches.length ? 'good' : 'info')
+      for (const a of answers) {
+        if (!keys[a.i] || !a.val) continue
+        derived.set(keys[a.i], { val: a.val, reason: a.reason || '' })
+        logEvent('AI 推导：' + (labels[a.i]?.label || '') + ' → ' + a.val + (a.reason ? '（' + a.reason + '）' : ''), 'good')
+      }
+      const total = matches.length + answers.length
+      if (answers.length && matches.length) logEvent('AI 完成：映射 ' + matches.length + ' 项，直答推导 ' + answers.length + ' 项', 'good')
+      else if (matches.length) logEvent('AI 识别完成，新增匹配 ' + matches.length + ' 项', 'good')
+      else if (!total) logEvent('AI 识别完成，暂未发现可匹配或可推导项', 'info')
     } catch {
       if (v === version) {
         aiEnabled = false
@@ -556,6 +566,8 @@
         g = auto.g; k = auto.k
       }
       const learnedVal = (!k && learned?.val) ? learned.val : undefined
+      const derivedEntry = !k && !learnedVal ? derived.get(inferKey) : undefined
+      const derivedVal = derivedEntry?.val
 
       const override = mapped.get(e)
       const standalone = !!summary && !auto && !override
@@ -612,7 +624,7 @@
       if (part && repeat.includes(g)) label = label.replace(' · ', ' 第' + (n + 1) + '段 · ')
 
       const f = {
-        uid, e, id, label, k, g, n, row, context, rule, inferKey, part, standalone, learnedVal,
+        uid, e, id, label, k, g, n, row, context, rule, inferKey, part, standalone, learnedVal, derivedVal,
         required: scanData.required.has(e) || e.required || e.getAttribute('aria-required') === 'true' || /[*＊]/.test(label) ||
           !!e.closest('.is-required,.ant-form-item-required,.required,.t-form__item--required') ||
           !!e.closest(jpPlatform.wrappers)?.querySelector('.ant-form-item-required,.required,[class*=required-mark],.t-form__label--required,.form-item__required,.icon-cus-bitian')
@@ -650,7 +662,7 @@
     for (const f of rows) {
       const { e, k, g, id, row, label } = f
       if (locked.has(id) || touched.has(e) || (e === document.activeElement && document.hasFocus())) continue
-      let val = k ? row?.r?.[k] : f.learnedVal
+      let val = k ? row?.r?.[k] : (f.learnedVal ?? f.derivedVal)
       if ((val == null || val === '') && k) {
         // Fallback: if built-in field is empty, check if user saved a custom field with the same semantic name in 基本资料/求职意向
         for (const grp of ['基本资料', '求职意向']) {
@@ -754,7 +766,7 @@
     const { id, e, val } = f, old = attempts.get(id)
     if (old?.why || old?.e === e || !e.isConnected || (e === document.activeElement && document.hasFocus()) || touched.has(e)) return
     if (picker(e) && !rich(e)) {
-      if (f.k || f.part || f.learnedVal) choose(f)
+      if (f.k || f.part || f.learnedVal || f.derivedVal) choose(f)
       else failure(f, '未识别的下拉选项')
       return
     }
@@ -1121,6 +1133,7 @@
     inFlight = false
     requested.clear()
     inferred.clear()
+    derived.clear()
     considered.clear()
     aiEnabled = false
     clearTimeout(inferLater)
