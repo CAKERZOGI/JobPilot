@@ -37,9 +37,15 @@
 | :---: | :---: |
 | ![投递记录深色](docs/records-dark.png) | ![模型设置](docs/models.jpg) |
 
-| 数据备份、迁移与排错诊断 | 浏览器原生侧边栏 · 一键填写 / 按岗定制 |
-| :---: | :---: |
-| ![数据与授权](docs/backup.jpg) | <img src="docs/panel.jpg" width="260" alt="JobPilot 侧边栏" /> |
+<p align="center">
+  <img src="docs/backup.jpg" width="760" alt="数据备份、迁移与排错诊断" /><br />
+  <sub>数据备份、跨设备迁移与一键脱敏排错诊断</sub>
+</p>
+
+<p align="center">
+  <img src="docs/panel.jpg" width="320" alt="JobPilot 侧边栏" /><br />
+  <sub>浏览器原生侧边栏 · 一键填写 / 按岗定制</sub>
+</p>
 
 ---
 
