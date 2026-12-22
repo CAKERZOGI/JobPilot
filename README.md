@@ -4,8 +4,9 @@
 
 # JobPilot v0.7.65
 
-**一份简历，投遍大厂，每份都是专岗定制。**  
-集「毫秒快填 · 个人记忆 · 专岗定制 · 自动学习 · 离线快照」于一体，免会员、免 Key 复用本机 AI，隐私 100% 归你。
+<p><strong>一份简历，投遍大厂，每份都是专岗定制。</strong><br />
+集「三段式混合快填 · 个人记忆库 · 专岗定制 · 自动学习 · 离线快照」于一体<br />
+深度适配北森 / Moka / 前程无忧 / 飞书 / TDesign / Ant Design 等主流招聘系统，免会员、免 Key 复用本机 AI，隐私 100% 归你。</p>
 
 ![GitHub Stars](https://img.shields.io/github/stars/CAKERZOUJIE/JobPilot?style=social)
 ![Version](https://img.shields.io/badge/version-v0.7.65-0b63d1)
@@ -91,7 +92,7 @@
    - 同时支持 **DeepSeek / 智谱 / MiniMax / OpenAI API / Claude / Gemini / 本地 Ollama** 自由切换模型与思考程度。
 
 7. **多平台适配**
-   - 内置多套主流招聘系统表单选择器：**北森（Beisen / Phoenix）、腾讯（TDesign）、Moka、前程无忧（Hotjob）、拼多多（Ant Design + rocket-select）、ATSX、飞书（Feishu）、Element UI** 及通用表单（北森、腾讯、Moka、前程无忧、拼多多 5 大真实网申页均已通过端到端自动化回归测试）。
+   - 内置多套主流招聘系统表单选择器：**北森（Beisen / Phoenix）、腾讯（TDesign）、Moka、前程无忧（Hotjob）、Ant Design（含 rocket-select）、ATSX、飞书（Feishu）、Element UI** 及通用表单（北森、TDesign、Moka、前程无忧与 Ant Design / rocket-select 均已通过真实网申页端到端自动化回归测试）。
    - 专项适配北森地区选择弹窗、预览态自动点开「编辑」、保存后「接力跳过已填项」、直辖市与多城偏好校验、React/Vue 受控输入失焦校验与异步下拉/日期控件。
 
 ### 其他已实现功能
