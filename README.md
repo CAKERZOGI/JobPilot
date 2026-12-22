@@ -29,18 +29,17 @@
 
 ![悬浮快捷胶囊](docs/capsule.png)
 
-| 管理中心 · 经历素材（浅色） | 投递记录 · 统计与快照（深色） |
+| 管理中心 · 经历素材（浅色） | 个人背景记忆库（AI 推导素材） |
 | :---: | :---: |
-| ![管理中心浅色](docs/center-light.png) | ![投递记录深色](docs/records-dark.png) |
+| ![管理中心浅色](docs/center-light.png) | ![个人背景记忆库](docs/memory-light.png) |
 
-| 模型设置 & 按岗定制提示词 | 数据备份与跨设备迁移 |
+| 投递记录 · 统计与快照（深色） | 模型设置 & 按岗定制提示词 |
 | :---: | :---: |
-| ![模型设置](docs/models.jpg) | ![数据与授权](docs/backup.jpg) |
+| ![投递记录深色](docs/records-dark.png) | ![模型设置](docs/models.jpg) |
 
-<p align="center">
-  <img src="docs/panel.jpg" width="320" alt="JobPilot 侧边栏" /><br />
-  <sub>浏览器原生侧边栏 · 一键填写 / 按岗定制</sub>
-</p>
+| 数据备份、迁移与排错诊断 | 浏览器原生侧边栏 · 一键填写 / 按岗定制 |
+| :---: | :---: |
+| ![数据与授权](docs/backup.jpg) | <img src="docs/panel.jpg" width="260" alt="JobPilot 侧边栏" /> |
 
 ---
 
