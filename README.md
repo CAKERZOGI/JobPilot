@@ -8,12 +8,12 @@
 集「三段式混合快填 · 个人记忆库 · 专岗定制 · 自动学习 · 离线快照」于一体<br />
 深度适配北森 / Moka / 前程无忧 / 飞书 / TDesign / Ant Design 等主流招聘系统，免会员、免 Key 复用本机 AI，隐私 100% 归你。</p>
 
-![GitHub Stars](https://img.shields.io/github/stars/CAKERZOUJIE/JobPilot?style=social)
+![GitHub Stars](https://img.shields.io/github/stars/CAKERZOGI/JobPilot?style=social)
 ![Version](https://img.shields.io/badge/version-v0.7.65-0b63d1)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Edge](https://img.shields.io/badge/Edge-MV3-0078D7?logo=microsoftedge&logoColor=white)
-![Issues](https://img.shields.io/github/issues/CAKERZOUJIE/JobPilot)
-![Last Commit](https://img.shields.io/github/last-commit/CAKERZOUJIE/JobPilot)
+![Issues](https://img.shields.io/github/issues/CAKERZOGI/JobPilot)
+![Last Commit](https://img.shields.io/github/last-commit/CAKERZOGI/JobPilot)
 ![License](https://img.shields.io/badge/License-MITNC--1.0-1f2937)
 
 本地运行 · 自动脱敏 · 多模型兼容 · 多平台适配
