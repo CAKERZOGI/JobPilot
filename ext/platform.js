@@ -10,19 +10,21 @@ const jpPlatform = (() => {
     combine('date_input_ancestor_classes'),
     combine('date_range_ancestor_classes'),
     '.t-select', '.t-select-input', '.t-date-picker', '.t-cascader',
-    '.atsx-select', '[class*="sd-Select-"]', '.ant-select', '.phoenix-select',
+    '.atsx-select', '[class*="sd-Select-"]', '.ant-select', '.rocket-select', '.phoenix-select',
     '.el-select', '.ant-picker', '.el-cascader', '.el-date-editor', '[role=combobox]'
   ].filter(Boolean).join(',')
 
   const custom = [
     '[role=combobox]:not(input,select,textarea)',
-    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.el-select',
+    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.rocket-select', '.el-select',
     '.t-select:not(:has(input))',
     '[aria-haspopup=listbox]:not(input,select,textarea)'
   ].join(',')
 
   const valueSelector = [
     '.ant-select-selection-item',
+    '.ant-select-selection-selected-value',
+    '.rocket-select-selection-item',
     '.el-select__selected-item',
     '.phoenix-select__tagItem',
     '.phoenix-select__tipWrapper--visible',
@@ -47,7 +49,12 @@ const jpPlatform = (() => {
     if (typeof e.value === 'string' && e.value) return e.value
     const inner = e.querySelector?.('input:not([type=hidden])')
     if (inner?.value) return inner.value
-    if (e.matches?.(custom) && !inner) return e.innerText?.trim() || ''
+    if (e.matches?.(custom) && !inner) {
+      if (e.matches('.ant-select,.rocket-select,.el-select,.t-select,.phoenix-select,.atsx-select,.ud__select')) return ''
+      const txt = e.innerText?.trim() || ''
+      if (/^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(txt)) return ''
+      return txt
+    }
     return ''
   }
 
@@ -85,7 +92,7 @@ const jpPlatform = (() => {
     const ignored = [
       panels,
       '[role=listbox]', '.common-unmodeled-layer', '.el-picker-panel',
-      '.ant-picker-dropdown', '.area-selector-container',
+      '.ant-picker-dropdown', '.rocket-select-dropdown', '.area-selector-container',
       '.el-cascader__dropdown', '.ant-cascader-dropdown',
       '.phoenix-calendar', '.phoenix-calendar-picker-container',
       '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
@@ -94,7 +101,7 @@ const jpPlatform = (() => {
 
     let heading = ''
     let lastLabel = null
-    const native = ctrl + ',input[type=search][aria-autocomplete=list],.ud__select input[type=search],.atsx-select input[type=search]'
+    const native = ctrl + ',input[type=search][aria-autocomplete=list],.ud__select input[type=search],.atsx-select input[type=search],.rocket-select input[type=search]'
     const query = [native, custom, heads, labels, heads ? 'h1,h2,h3,h4,legend,[role=heading]' : ''].filter(Boolean).join(',')
 
     for (const e of document.querySelectorAll(query)) {
@@ -104,7 +111,7 @@ const jpPlatform = (() => {
         lastLabel = null
         continue
       }
-      if (heads && e.matches(heads) && vis(e)) {
+      if (heads && e.matches(heads) && (vis(e) || !!e.closest('.form-cell'))) {
         heading = e.textContent.trim().slice(0, 60)
         lastLabel = null
         continue
@@ -136,7 +143,7 @@ const jpPlatform = (() => {
       const nativeLabel = e.labels?.[0] && !(e.labels[0].contains(e) && e.labels[0].matches('[class*="sd-Input-container"],[class*="sd-Select-container"]')) ? e.labels[0] : null
       const labelNode = label || nativeLabel || own?.querySelector(labelSelectors)
       if (labelNode && !names.has(e)) {
-        const text = labelNode.textContent.trim()
+        const text = labelNode.textContent.trim().replace(/([*＊])?[?？]+$/, '$1')
         if (text) names.set(e, text)
       }
       if (
@@ -155,6 +162,7 @@ const jpPlatform = (() => {
 
     let platform = matched.map(([k]) => k.split('_')[0]).join(' / ') || '通用'
     if (platform === '通用' && document.querySelector('.t-form__item,.t-input,.t-select')) platform = 'TDESIGN'
+    else if (platform === '通用' && document.querySelector('.ant-form-item,.rocket-select')) platform = 'ANTD'
     return { controls, sections, names, required, areas, platform }
   }
 

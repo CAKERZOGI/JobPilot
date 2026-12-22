@@ -54,26 +54,26 @@
     if (!l) return ''
     if (l.matches?.('[class*="sd-Input-container"],[class*="sd-Select-container"]')) return ''
     const copy = l.cloneNode(true)
-    copy.querySelectorAll('input,select,textarea,[class*="sd-Input-display-value"],.ant-select-selection-item,.el-select__selected-item,.phoenix-select__tipWrapper,.t-select__single').forEach(n => n.remove())
-    return copy.textContent.trim()
+    copy.querySelectorAll('input,select,textarea,.remarkShow,[class*="sd-Input-display-value"],.ant-select-selection-item,.ant-select-selection-selected-value,.el-select__selected-item,.phoenix-select__tipWrapper,.t-select__single').forEach(n => n.remove())
+    return copy.textContent.trim().replace(/([*＊])?[?？]+$/, '$1')
   }
 
   const rich = e => e.isContentEditable
-  const generic = t => !t || /^(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—])([.。…]*)$/.test(t.trim())
-  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|自我描述|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
+  const generic = t => !t || /^[-—\s]*(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—])([.。…\-—\s]*)$/.test(t.trim()) || /^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(t.trim())
+  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|自我描述|自我评价|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
 
   // Map controls to section headings in document order.
   function experienceSections(controls) {
     const map = new WeakMap(), pool = new Set(controls)
     let title = ''
     const headingSelector = labelSel + ',.title,[class*=Title],[class*=title],strong,b'
-    const standard = /^(?:实习经历|实习经验|工作经历|项目经历|项目经验|教育经历|教育背景|获奖信息|获奖经历|校园经历|家庭成员|语言能力|外语能力|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
+    const standard = /^(?:实习经历|实习经验|工作经历|项目经历|项目经验|教育经历|教育背景|获奖信息|获奖经历|校园经历|家庭成员|语言能力|外语能力|技能证书|个人证书|资格证书|自我评价|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
     for (const e of all(headingSelector + ',' + ctrl)) {
       if (pool.has(e)) {
         if (title) map.set(e, title)
         continue
       }
-      if (e.closest('nav,aside,[role=navigation],.t-popup,.t-dialog__ctx') || !e.matches(headingSelector)) continue
+      if (e.closest('nav,aside,a,[role=navigation],[class*="anchor"],[class*="sidebar"],[class*="toc"],.t-popup,.t-dialog__ctx') || !e.matches(headingSelector)) continue
       const text = e.textContent
         .replace(/\s|[*＊]/g, '')
         .replace(/无(实习经历|项目经历|获奖信息).*$/, '')
@@ -145,20 +145,31 @@
     if (!label && /^(自我描述|其他关键信息)$/.test(title) && (rich(e) || e.tagName === 'TEXTAREA')) {
       label = hint && /自我评价|补充信息/.test(hint) ? '自我评价' : title
     }
-    return (label || hint || e.name || e.id || '未命名文本框').trim().slice(0, 120)
+    return (label || hint || e.name || e.id || '未命名文本框').trim().replace(/([*＊])?[?？]+$/, '$1').slice(0, 120)
   }
 
   function group(title) {
     return groups.find((g, i) => new RegExp(sectionNames[i], 'i').test(title)) || groups[0]
   }
 
+  const degreeRank = s => {
+    const t = String(s || '')
+    if (/博士/.test(t)) return 6
+    if (/硕士|研究生/.test(t)) return 5
+    if (/本科|学士/.test(t)) return 4
+    if (/大专|专科/.test(t)) return 3
+    if (/中专|职高|技校/.test(t)) return 2
+    if (/高中|中学/.test(t)) return 1
+    if (/初中|小学/.test(t)) return 0
+    return -1
+  }
+
   function education(list, title) {
     const high = r => /高中|中学|中专/.test(r.学历 || r.学校名称)
-    const rank = r => ['高中', '中专', '专科', '大专', '本科', '硕士', '博士'].indexOf(r.学历)
     return list
       .filter(({ r }) => /高中|中学|中专/.test(title) || !high(r))
-      .filter(({ r }) => !/(从本科|本科起)/.test(title) || rank(r) >= 4)
-      .sort((a, b) => (/正序|先后|从早|由早|升序/.test(title) ? 1 : -1) * (rank(a.r) - rank(b.r) || String(a.r.入学时间).localeCompare(String(b.r.入学时间))))
+      .filter(({ r }) => !/(从本科|本科起)/.test(title) || degreeRank(r.学历) >= 4)
+      .sort((a, b) => (/正序|先后|从早|由早|升序|从高中|高中起|高中阶段开始/.test(title) ? 1 : -1) * (degreeRank(a.r.学历) - degreeRank(b.r.学历) || String(a.r.入学时间).localeCompare(String(b.r.入学时间))))
   }
 
   function profileRows(g, title) {
@@ -237,7 +248,7 @@
 
   function memoryKey(context, label) {
     const t = semantic(label).replace(/[()（）?？,，、。·]/g, '')
-    if (generic(t) || !/^[\p{Script=Han}a-z0-9/]{2,36}$/u.test(t) || /未命名|密码|验证码|推荐人|证明人|上传|附件/.test(t)) return ''
+    if (generic(t) || !/^[\p{Script=Han}a-z0-9/]{2,80}$/u.test(t) || /未命名|密码|验证码|推荐人|证明人|上传|附件/.test(t)) return ''
     return context + '|' + t
   }
 
@@ -271,10 +282,8 @@
       const names = profileRows('技能证书', '').map(x => x.r.证书名称).filter(v => v && /资格|从业|执业|注册/.test(v))
       return { g: '技能证书', k: '证书名称', row: { r: { 证书名称: names.join('、') }, i: 0 } }
     }
-    const degrees = ['小学', '初中', '高中', '中专', '大专', '专科', '本科', '硕士', '博士']
     if (/^(本人)?最高(学历|学位|学历院校|学历毕业院校|学历专业)$/.test(t)) {
-      const rank = r => degrees.findLastIndex(x => r.学历?.includes(x))
-      const row = profileRows('教育经历', '').filter(x => rank(x.r) >= 0).sort((a, b) => rank(b.r) - rank(a.r))[0]
+      const row = profileRows('教育经历', '').filter(x => degreeRank(x.r.学历) >= 0).sort((a, b) => degreeRank(b.r.学历) - degreeRank(a.r.学历))[0]
       return { g: '教育经历', k: t.endsWith('学位') ? '学位' : t.endsWith('院校') ? '学校名称' : t.endsWith('专业') ? '专业名称' : '学历', row }
     }
     if (/^(最近|最近一家|上一家|上家)(公司|单位)(名称)?$|^最近一段(实习|实践)所在(机构|单位)$/.test(t)) {
@@ -288,6 +297,27 @@
       return { g: groupName, k: '公司名称', row: list.length === 1 || (list.length > 1 && date(list[0]) > date(list[1])) ? list[0] : null }
     }
     if (/^(所在地|目前所在地|当前所在地|现居住城市)$/.test(t)) return { g: context, k: '现居地', row: { r: profile[context][0], i: 0 } }
+    if (/^(现?家庭住址|家庭地址|居住地址|现居住地址)$/.test(t) && (e.tagName === 'SELECT' || picker(e))) {
+      const p0 = profile[context][0] || {}
+      const areaVal = p0.现居地 || p0.户籍地 || p0.籍贯 || ''
+      return { g: context, k: '现居地', row: { r: { 现居地: areaVal }, i: 0 } }
+    }
+    if (/评奖评优|竞赛获奖|获奖情况|荣誉奖励/.test(t) && e.tagName === 'TEXTAREA') {
+      const awards = profileRows('获奖经历', '').map(({ r }) => {
+        const parts = [r.获奖时间, r.奖项名称, r.奖项级别 ? `（${r.奖项级别}）` : ''].filter(Boolean)
+        return parts.join(' ').replace(/\s+（/g, '（')
+      }).filter(Boolean)
+      if (awards.length) {
+        const limit = e.maxLength > 0 && e.maxLength < 100000 ? e.maxLength : 500
+        let text = ''
+        for (const a of awards) {
+          const next = text ? text + '；' + a : a
+          if (next.length > limit) break
+          text = next
+        }
+        return { g: '获奖经历', k: '奖项名称', row: { r: { 奖项名称: text }, i: 0 } }
+      }
+    }
     if (t === '身份证' && (e.tagName === 'SELECT' || picker(e))) return { g: context, k: '证件类型', row: { r: profile[context][0], i: 0 } }
   }
 
@@ -334,8 +364,8 @@
       }
 
       const rawLabel = f.label.replace(/[*＊]/g, '').trim()
-      if (!rawLabel || rawLabel.length > 40 || /密码|验证码|推荐人|证明人|内推|邀请码|银行卡/.test(rawLabel)) continue
-      if (/家属|父亲|母亲|亲属/.test(rawLabel) && !/任职/.test(rawLabel)) continue
+      if (!rawLabel || rawLabel.length > 110 || /密码|验证码|推荐人|证明人|内推|邀请码|银行卡/.test(rawLabel)) continue
+      if (/家属|父亲|母亲|亲属/.test(rawLabel) && !/任职|关系|血亲|姻亲|夫妻/.test(rawLabel)) continue
 
       const noAnswer = repeat.includes(f.context) && !f.standalone && ['教育经历', '实习经历', '工作经历', '项目经历', '校园经历', '获奖经历'].includes(f.context)
       keys.push(f.inferKey)
@@ -390,6 +420,7 @@
   // ---- Split Date Parts ----
   function unitOf(e) {
     if (!['INPUT', 'SELECT'].includes(e.tagName) || ['date', 'month', 'radio', 'datetime-local'].includes(e.type)) return ''
+    if (e.matches?.('.ant-calendar-picker-input') || e.closest?.('.ant-calendar-picker,.ant-picker,.el-date-editor,.t-date-picker,.phoenix-date-picker')) return ''
     // Moka .month-range-select puts [年, 月] pairs inside span > div[class*="item-"] wrappers;
     // detect unit reliably by position even after Moka auto-fills "1" or hides placeholder.
     const mrs = e.closest?.('.month-range-select')
@@ -474,9 +505,8 @@
       const fixed = /^(?:请输入)?实习(公司|单位)(名称)?$/.test(e.placeholder || '')
       const title = (fixed || (signal === '实习经历' && /^(?:请输入|请选择)?(?:工作描述|职位|工作职位|开始时间|结束时间)$/.test(e.placeholder || '')))
         ? '实习经历'
-        : (titles.test(nearby) || /证明人|紧急联系人|个人陈述|自我描述|自我评价|其他关键信息/.test(nearby))
-          ? nearby
-          : signal || scanData.sections.get(e) || nearby
+        : scanData.sections.get(e)
+          || ((titles.test(nearby) || /证明人|紧急联系人|个人陈述|自我描述|自我评价|其他关键信息/.test(nearby)) ? nearby : (signal || nearby))
       return [e, title]
     }))
 
@@ -502,7 +532,7 @@
         label = w?.querySelector(jpPlatform.labelSelectors + ',legend')?.textContent?.trim() || e.name
       }
 
-      if (!label || /验证码|密码|推荐码|邀请码|内推人|搜索|captcha|password|otp/i.test(label)) continue
+      if (!label || /验证码|密码|推荐码|邀请码|内推码|内推人|搜索|captcha|password|otp/i.test(label)) continue
       if (/紧急联系人/.test(title) && !label.includes('紧急')) label = /电话|手机/.test(label) ? '紧急联系电话' : /姓名/.test(label) ? '紧急联系人' : label
       if (/推荐人|担保人|证明人|联系人信息|配偶|父亲|母亲|监护人|推荐关系|介绍人/.test(title) && !title.includes('紧急')) continue
       if (/紧急联系人/.test(label) || label === '紧急联系电话') g = groups[0]
@@ -545,9 +575,13 @@
         const ck = forms['计算机技能'].find(x => isMatch(label, x))
         if (ck) { g = '计算机技能'; k = ck }
       }
+      let basicEduSummary = false
       if (!k && g === groups[0]) {
         const candidates = repeat.filter(other => other !== '家庭成员').flatMap(other => forms[other].filter(x => isMatch(label, x)).map(x => [other, x]))
-        if (candidates.length === 1 && !['公司名称', '职位名称', '工作地点', '所属部门', '职务'].includes(candidates[0][1])) [g, k] = candidates[0]
+        if (candidates.length === 1 && !['公司名称', '职位名称', '工作地点', '所属部门', '职务'].includes(candidates[0][1])) {
+          ;[g, k] = candidates[0]
+          if (g === '教育经历') basicEduSummary = true
+        }
       }
 
       const context = group(title), part = parts.get(e)
@@ -574,17 +608,39 @@
       const learnedVal = (!k && learned?.val) ? learned.val : undefined
 
       const override = mapped.get(e)
-      const standalone = !!summary && !auto && !override
+      const isBasicEdu = context === '基本资料' && g === '教育经历' && !summary && !override
+      const standalone = (!!summary || isBasicEdu) && !override
       if (override) { g = override.g; k = override.k }
 
+      const smartAns = (() => {
+        const t = semantic(label)
+        const intent = profile?.求职意向?.[0] || {}
+        if (/何种途径|招聘渠道|了解.*招聘|信息来源/.test(t)) return '官网'
+        if (/夫妻关系|直系血亲|旁系血亲|近姻亲|亲属.*任职|亲友.*任职/.test(t)) return intent.是否有亲属任职 || ''
+        if (/接受.*调剂|服从调剂/.test(t)) return intent.是否服从调剂 || ''
+        if (/接受基层/.test(t)) return intent.是否接受基层工作 || ''
+        if (/辅修|双学位/.test(t)) return profileRows('教育经历', '').some(x => x.r.辅修专业) ? '是' : '否'
+        if (/海外教育|海外交换/.test(t)) return profileRows('教育经历', '').some(x => /是/.test(x.r.是否海外教育 || '')) ? '是' : '否'
+        if (/教育经历类别/.test(t)) return profileRows('教育经历', '').some(x => /是/.test(x.r.是否海外教育 || '')) ? '' : '国内教育经历'
+        if (/是否.*支教|参加过?支教/.test(t)) return profileRows('校园经历', '').some(x => /支教/.test(JSON.stringify(x.r))) ? '是' : '否'
+        if (/有无论文|论文或成果/.test(t)) return profileRows('教育经历', '').some(x => x.r.毕业论文) ? '是' : '否'
+        return ''
+      })()
+
       if (e.type === 'radio') {
-        const wantedVal = !repeat.includes(g) ? profile[g]?.[0]?.[k] : undefined
+        const wantedVal = (k && !repeat.includes(g) ? profile[g]?.[0]?.[k] : undefined) || smartAns || learnedVal
         const cLabel = choice(e)
-        const matchedRadio = k && wantedVal != null && wantedVal !== '' && (
-          compact(cLabel) === compact(wantedVal) ||
-          jobPilotAlias(k, cLabel, wantedVal) ||
-          jobPilotAlias(k, e.value, wantedVal)
-        )
+        const yesSet = /^(是|接受|愿意|服从|同意|有)$/, noSet = /^(否|无|不接受|不愿意|没有|不存在)$/
+        const radioMatch = (opt, want) => {
+          const a = compact(opt), b = compact(want)
+          if (!a || !b) return false
+          if (a === b || jobPilotAlias(k, opt, want) || jobPilotAlias(k, e.value, want)) return true
+          if (yesSet.test(b) && yesSet.test(a)) return true
+          if (noSet.test(b) && noSet.test(a)) return true
+          if ((b === '官网' && a.includes('官网')) || (b === '国内教育经历' && a.includes('国内教育经历'))) return true
+          return false
+        }
+        const matchedRadio = wantedVal != null && wantedVal !== '' && radioMatch(cLabel, wantedVal)
         if (!matchedRadio) continue
       }
 
@@ -615,7 +671,8 @@
         }
       }
 
-      const list = profileRows(g, title + ' ' + (root?.querySelector('small,p,.hint')?.textContent || ''))
+      const formCell = e.closest('.form-cell')
+      const list = profileRows(g, title + ' ' + (root?.querySelector('small,p,.hint')?.textContent || '') + ' ' + (formCell?.querySelector('.tit-wrap,.tit,p')?.textContent || ''))
       let row = override ? { r: profile[g][override.index], i: override.index } : list[n]
       if (!repeat.includes(g)) row = { r: profile[g]?.[0], i: 0 }
       if (repeat.includes(g) && root && !standalone) {
@@ -624,10 +681,15 @@
         const block = sets.get(setKey)
         block.count = Math.max(block.count, n + 1)
       }
-      if (standalone) row = summary.row
+      if (standalone) {
+        if (summary) row = summary.row
+        else if (isBasicEdu) {
+          row = profileRows('教育经历', '').filter(x => degreeRank(x.r.学历) >= 0).sort((a, b) => degreeRank(b.r.学历) - degreeRank(a.r.学历))[0] || profileRows('教育经历', '')[0]
+        }
+      }
       if (part && repeat.includes(g)) label = label.replace(' · ', ' 第' + (n + 1) + '段 · ')
       const derivedEntry = !k && !learnedVal ? derived.get(id) : undefined
-      const derivedVal = derivedEntry?.val
+      const derivedVal = derivedEntry?.val || (!k && !learnedVal && smartAns ? smartAns : undefined)
 
       const f = {
         uid, e, id, label, k, g, n, row, context, rule, inferKey, part, standalone, learnedVal, derivedVal,
@@ -636,6 +698,28 @@
           !!e.closest(jpPlatform.wrappers)?.querySelector('.ant-form-item-required,.required,[class*=required-mark],.t-form__label--required,.form-item__required,.icon-cus-bitian')
       }
       rows.push(f)
+    }
+
+    const savedSectionText = (el, excludeForms = []) => {
+      let box = el
+      for (let up = 0; up < 5 && box && box.parentElement && box.parentElement !== document.body; up++) {
+        const p = box.parentElement
+        if (p.matches('section,fieldset,.form-section,.form-cell,[class*="wrapper"],[class*="module"],[class*="content"],main')) { box = p; break }
+        box = p
+      }
+      if (!box) return ''
+      const skip = new Set(excludeForms.filter(Boolean))
+      const parts = []
+      const walk = node => {
+        if (!node || skip.has(node) || node.matches?.('form,.ant-form,nav,aside,script,style,.jobpilot-bar,.jobpilot-tip')) return
+        if (node.querySelector?.('input:not([type=hidden]),textarea,select')) {
+          for (const c of node.children) walk(c)
+          return
+        }
+        if (vis(node)) parts.push(node.textContent || '')
+      }
+      walk(box)
+      return parts.join('\n')
     }
 
     // Anchor repeated records to existing school/company/person before falling back to order.
@@ -658,7 +742,21 @@
         if (matches.length === 1 && !used.has(matches[0].i)) { order.set(f.n, matches[0]); used.add(matches[0].i) }
         else if (matches.length) order.set(f.n, null)
       }
-      const rest = profileRows(g, block.length ? sections.get(block[0].e) + ' ' + (block[0].e.closest(area)?.querySelector('small,p,.hint')?.textContent || '') : '').filter(x => !used.has(x.i))
+      // Relay deduplication: skip records already rendered as saved display cards (e.g. PDD 证书1 / 教育经历1)
+      if (block.length && anchor && anchor !== '语种') {
+        const openForms = block.map(f => f.e.closest('form,.ant-form')).filter(Boolean)
+        const savedText = savedSectionText(block[0].e, openForms)
+        if (savedText) {
+          for (const x of (profile[g] || []).map((r, i) => ({ r, i }))) {
+            const av = String(x.r?.[anchor] || '').trim()
+            if (av.length >= 2 && savedText.includes(av)) used.add(x.i)
+          }
+        }
+      }
+      const restTitle = block.length
+        ? sections.get(block[0].e) + ' ' + (block[0].e.closest(area)?.querySelector('small,p,.hint')?.textContent || '') + ' ' + (block[0].e.closest('.form-cell')?.querySelector('.tit-wrap,.tit,p')?.textContent || '')
+        : ''
+      const rest = profileRows(g, restTitle).filter(x => !used.has(x.i))
       for (const f of block) {
         if (!order.has(f.n)) order.set(f.n, rest.shift())
         f.row = order.get(f.n)
@@ -675,8 +773,28 @@
           const hit = profile?.[grp]?.[0] && Object.entries(profile[grp][0]).find(([ck, cv]) => cv && (ck === k || semantic(ck) === semantic(label)))
           if (hit) { val = hit[1]; break }
         }
+        if ((val == null || val === '') && k === '生源地') {
+          val = profile?.基本资料?.[0]?.籍贯 || profile?.基本资料?.[0]?.户籍地 || ''
+        }
         if ((val == null || val === '') && k === '期望年薪' && profile?.求职意向?.[0]?.期望薪资 && !/月/.test(profile.求职意向[0].期望薪资)) {
           val = profile.求职意向[0].期望薪资
+        }
+      }
+      // If 籍贯/生源地/户籍地 only has a bare province (e.g. "浙江") or bare city (e.g. "杭州"),
+      // cross-complement with sibling origin fields so two-box province+city pickers fill both halves.
+      if (val && /^(籍贯|生源地|户籍地)$/.test(k)) {
+        const b0 = profile?.基本资料?.[0] || {}
+        const provRe = /^(北京|天津|上海|重庆|河北|山西|辽宁|吉林|黑龙江|江苏|浙江|安徽|福建|江西|山东|河南|湖北|湖南|广东|海南|四川|贵州|云南|陕西|甘肃|青海|台湾|内蒙古|广西|西藏|宁夏|新疆)(?:省|市|自治区|壮族自治区|回族自治区|维吾尔自治区|特别行政区)?$/
+        const s = String(val).trim()
+        if (!/[省市区县州盟/-]/.test(s) || provRe.test(s)) {
+          const peers = [b0.籍贯, b0.生源地, b0.户籍地].map(x => String(x || '').trim()).filter(x => x && x !== s)
+          if (provRe.test(s) && !/^(北京|天津|上海|重庆)/.test(s)) {
+            const city = peers.find(x => !provRe.test(x) && x.length <= 8)
+            if (city) val = s + '/' + city
+          } else if (!provRe.test(s) && s.length <= 8) {
+            const prov = peers.find(x => provRe.test(x))
+            if (prov) val = prov + '/' + s
+          }
         }
       }
       if (!k && /^(应聘职位|应聘岗位|投递岗位|申请职位)$/.test(semantic(label)) && jd) {
@@ -750,7 +868,8 @@
 
   // ---- Execution & Verification ----
   const selectWait = new WeakMap()
-  function failure(f, why) { attempts.set(f.id, { e: f.e, why, label: f.label }) }
+  let failedEls = new WeakSet()
+  function failure(f, why) { attempts.set(f.id, { e: f.e, why, label: f.label }); if (f.e) failedEls.add(f.e) }
 
   const { choose, picker, pendingPickers } = jobPilotWidgets({
     all, vis, compact, set,
@@ -770,7 +889,7 @@
 
   function write(f) {
     const { id, e, val } = f, old = attempts.get(id)
-    if (old?.why || old?.e === e || !e.isConnected || (e === document.activeElement && document.hasFocus()) || touched.has(e)) return
+    if (old?.why || failedEls.has(e) || old?.e === e || !e.isConnected || (e === document.activeElement && document.hasFocus()) || touched.has(e)) return
     if (picker(e) && !rich(e)) {
       if (f.k || f.part || f.learnedVal || f.derivedVal) choose(f)
       else failure(f, '未识别的下拉选项')
@@ -834,19 +953,59 @@
     }
   }
 
-  const requested = new Map()
+  const requested = new Map(), openedEdits = new WeakSet()
   function add(sets) {
-    const buttons = all('button,[role=button],a,span').filter(b =>
-      /^(?:[+＋])?(添加|新增|增加)(?:一段|一条)?(?:实习经历|实习经验|项目经历|项目经验|工作经历|教育经历|教育背景|校园经历|获奖信息|获奖经历|专业技能|计算机技能|技能证书|外语能力|语言能力)$/.test(b.textContent.replace(/\s/g, ''))
+    // Auto-open view-mode resume sections (e.g. PDD 基本信息 with an "编辑" button hiding .ant-form-item rows)
+    for (const b of all('button,[role=button],a,span,div')) {
+      if (openedEdits.has(b) || b.querySelector('input,textarea,select,div')) continue
+      if (b.textContent.replace(/\s/g, '') !== '编辑') continue
+      const btn = b.closest('button,[role=button],a') || b
+      if (openedEdits.has(btn) || !vis(btn) || btn.disabled || btn.getAttribute('aria-disabled') === 'true') continue
+      let sec = btn.parentElement, hiddenCount = 0
+      for (let up = 0; up < 5 && sec && sec !== document.body; up++, sec = sec.parentElement) {
+        hiddenCount = all('.ant-form-item,.el-form-item,.t-form__item', sec).filter(el => !vis(el)).length
+        if (hiddenCount >= 2) break
+      }
+      if (hiddenCount >= 2) {
+        openedEdits.add(b)
+        openedEdits.add(btn)
+        btn.click()
+        schedule()
+        return
+      }
+    }
+    // Also auto-check recruiting channel checkboxes ("官网") if none selected yet
+    for (const wrap of all(jpPlatform.wrappers)) {
+      const lab = wrap.querySelector(jpPlatform.labelSelectors)?.textContent || ''
+      if (!/何种途径|招聘渠道|了解.*招聘|信息来源/.test(lab)) continue
+      const cbs = all('input[type=checkbox]', wrap).filter(c => vis(c.closest('label,.ant-checkbox-wrapper,.el-checkbox,.t-checkbox') || c))
+      if (!cbs.length || cbs.some(c => c.checked)) continue
+      const hit = cbs.find(c => /官网/.test((c.closest('label,.ant-checkbox-wrapper,.el-checkbox,.t-checkbox') || c.parentElement)?.textContent || ''))
+      if (hit && !touched.has(hit)) {
+        touched.add(hit)
+        hit.click()
+      }
+    }
+    const buttons = all('button,[role=button],a,span,div').filter(b =>
+      !b.querySelector('input,textarea,select,div') &&
+      /^(?:[+＋])?(添加|新增|增加)(?:一段|一条|新的?|个人)?(?:实习经历|实习经验|实习|项目经历|项目经验|项目|工作经历|工作经验|教育经历|教育背景|教育|校园经历|获奖信息|获奖经历|获奖|奖励|专业技能|计算机技能|技能证书|资格证书|证书|外语能力|语言能力|外语|语言)$/.test(b.textContent.replace(/\s/g, ''))
     )
     for (const b of buttons) {
       const button = b.closest('button,[role=button],a') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const g = group(button.textContent.trim())
-      const total = profileRows(g, '').length
-      const count = new Set(rows.filter(f => f.g === g && !f.standalone && f.k).map(f => f.n)).size
+      const container = button.closest('section,fieldset,.form-section,.form-cell,[class^="apply-block-"]') || button.parentElement
+      const secHint = (container?.querySelector('.tit-wrap,.tit,small,p,.hint')?.textContent || '')
+      const pList = profileRows(g, secHint)
+      const total = pList.length
+      const anchorKey = forms[g]?.[0]
+      let savedCount = 0
+      if (anchorKey && anchorKey !== '语种' && container) {
+        const secText = Array.from(container.children).filter(c => vis(c) && !c.querySelector('input:not([type=hidden]),textarea,select')).map(c => c.textContent || '').join('\n')
+        if (secText) savedCount = pList.filter(x => { const av = String(x.r?.[anchorKey] || '').trim(); return av.length >= 2 && secText.includes(av) }).length
+      }
+      const count = new Set(rows.filter(f => f.g === g && !f.standalone && f.k).map(f => f.n)).size + savedCount
       if (!total || count >= total || (requested.has(g) && requested.get(g) >= count)) continue
-      const container = button.closest('section,fieldset,.form-section,[class^="apply-block-"]') || button.parentElement
       if (all('input[type=checkbox]:checked', container).some(c => labelText(c.labels?.[0]).includes('无' + g))) continue
       requested.set(g, count)
       button.click()
@@ -1156,6 +1315,7 @@
     fields = []
     rows = []
     attempts.clear()
+    failedEls = new WeakSet()
     locked.clear()
     changed.clear()
     mapped.clear()
@@ -1171,6 +1331,7 @@
     switch (m.op) {
       case 'start':
         paused = false
+        failedEls = new WeakSet()
         start = performance.now()
         first = null
         if (!active) await begin(true)
@@ -1188,6 +1349,7 @@
       case 'retry':
         profile = await call({ op: 'profile', manual: true, scope })
         requested.clear()
+        failedEls = new WeakSet()
         for (const x of failed()) if (!locked.has(x.id)) attempts.delete(x.id)
         start = performance.now()
         run()
@@ -1241,7 +1403,17 @@
       }
       case 'locate': {
         const f = rows.find(r => r.id === m.id)
-        if (f) {
+        if (ev.type === 'change' && ev.target.type === 'radio' && ev.target.checked && active && profile) {
+      const w = ev.target.closest(jpPlatform.wrappers + ',[role=radiogroup],fieldset')
+      const rLab = (w?.querySelector(jpPlatform.labelSelectors + ',legend')?.textContent || '').trim().replace(/([*＊])?[?？]+$/, '$1')
+      const rVal = choice(ev.target)?.trim()
+      const rCtx = group(section(ev.target))
+      const rRule = rLab ? memoryKey(rCtx, rLab) : ''
+      if (rRule && rVal && rVal.length <= 40 && !sensitiveLabel.test(rLab) && !['家庭成员', '个人陈述'].includes(rCtx)) {
+        if (profile._rules?.[rRule]?.val !== rVal) recordLearned(rRule, { val: rVal }, rLab)
+      }
+    }
+    if (f) {
           f.e.scrollIntoView({ block: 'center' })
           f.e.focus()
           f.e.animate([{ outline: '3px solid #ff9800' }, { outline: '3px solid transparent' }], 2000)
@@ -1263,6 +1435,7 @@
         if (hasKey) {
           const target = { g: m.g, k: m.k }
           mapped.set(f.e, m)
+          failedEls.delete(f.e)
           locked.delete(f.id)
           touched.delete(f.e)
           attempts.delete(f.id)
@@ -1356,6 +1529,16 @@
     if (!ev.isTrusted || !ev.target.matches?.(ctrl + ',' + jpPlatform.custom)) return
     touched.add(ev.target)
     const f = rows.find(r => r.e === ev.target)
+    if (ev.type === 'change' && ev.target.type === 'radio' && ev.target.checked && active && profile) {
+      const w = ev.target.closest(jpPlatform.wrappers + ',[role=radiogroup],fieldset')
+      const rLab = (w?.querySelector(jpPlatform.labelSelectors + ',legend')?.textContent || '').trim().replace(/([*＊])?[?？]+$/, '$1')
+      const rVal = choice(ev.target)?.trim()
+      const rCtx = group(section(ev.target))
+      const rRule = rLab ? memoryKey(rCtx, rLab) : ''
+      if (rRule && rVal && rVal.length <= 40 && !sensitiveLabel.test(rLab) && !['家庭成员', '个人陈述'].includes(rCtx)) {
+        if (profile._rules?.[rRule]?.val !== rVal) recordLearned(rRule, { val: rVal }, rLab)
+      }
+    }
     if (f) {
       locked.add(f.id)
       attempts.delete(f.id)
@@ -1433,7 +1616,7 @@
   barActs.append(barPanel, barFold)
   bar.append(barGo, barStatus, barSep, barActs)
   dock.append(bar, badge)
-  shadow.innerHTML = '<style>@keyframes jpHalo{0%,100%{box-shadow:0 8px 22px rgba(0,0,0,0.28),0 0 0 0 rgba(245,158,11,0.48)}50%{box-shadow:0 10px 26px rgba(0,0,0,0.34),0 0 0 7px rgba(245,158,11,0)}}@keyframes jpPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}@keyframes jpPop{0%{transform:scale(0.92)}60%{transform:scale(1.06)}100%{transform:scale(1)}}.dock{position:fixed;right:20px;bottom:16%;z-index:2147483646;display:flex;align-items:center;justify-content:flex-end;font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif}.fab{position:relative;width:48px;height:48px;padding:0;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,0.26),0 2px 6px rgba(0,0,0,0.14);transition:transform .2s cubic-bezier(0.22,1,0.36,1),box-shadow .2s ease,opacity .18s ease}.fab svg{width:48px;height:48px;display:block;border-radius:12px}.fab:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 12px 28px rgba(0,0,0,0.32),0 3px 8px rgba(0,0,0,0.16)}.fab:active{transform:scale(0.95)}.dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.25);opacity:0;transform:scale(0.6);transition:opacity .2s,transform .2s,background .2s}.fab.running{animation:jpHalo 1.5s ease-in-out infinite}.fab.running .dot{opacity:1;transform:scale(1);background:#f59e0b}.fab.done{animation:jpPop .36s cubic-bezier(0.22,1,0.36,1)}.fab.done .dot{opacity:1;transform:scale(1);background:#10b981}.fab.warn .dot{opacity:1;transform:scale(1);background:#0ea5e9}.fab.err .dot{opacity:1;transform:scale(1);background:#ef4444}.bar{display:flex;align-items:center;gap:10px;height:44px;padding:4px 6px 4px 5px;border-radius:999px;background:rgba(255,255,255,0.92);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(15,23,42,0.08);box-shadow:0 12px 32px rgba(15,23,42,0.12),0 2px 6px rgba(15,23,42,0.05),inset 0 1px 0 rgba(255,255,255,0.88);transform-origin:right center;opacity:0;transform:translateX(10px) scale(0.94);pointer-events:none;position:absolute;right:0;transition:opacity .2s cubic-bezier(0.22,1,0.36,1),transform .24s cubic-bezier(0.22,1,0.36,1),background .2s,border-color .2s}.dock.dark .bar{background:rgba(20,22,28,0.92);border-color:rgba(255,255,255,0.12);box-shadow:0 14px 36px rgba(0,0,0,0.52),0 2px 8px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.08)}.dock.open .bar{opacity:1;transform:translateX(0) scale(1);pointer-events:auto;position:relative}.dock.open .fab{opacity:0;transform:scale(0.84);pointer-events:none;position:absolute;right:0}.go{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px 0 11px;border:0;border-radius:999px;background:linear-gradient(180deg,#1a84f8 0%,#0b63d1 100%);color:#fff;font:600 13px/1 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(11,99,209,0.28),inset 0 1px 0 rgba(255,255,255,0.28);transition:transform .14s ease,filter .16s ease,box-shadow .16s ease,background .2s ease}.go:hover{filter:brightness(1.06);box-shadow:0 4px 12px rgba(11,99,209,0.36),inset 0 1px 0 rgba(255,255,255,0.32)}.go:active{transform:scale(0.96)}.go.running{background:linear-gradient(180deg,#f59e0b 0%,#d97706 100%);box-shadow:0 2px 8px rgba(217,119,6,0.28),inset 0 1px 0 rgba(255,255,255,0.28)}.go.done{background:linear-gradient(180deg,#10b981 0%,#059669 100%);box-shadow:0 2px 8px rgba(5,150,105,0.28),inset 0 1px 0 rgba(255,255,255,0.26)}.go.warn{background:linear-gradient(180deg,#0ea5e9 0%,#0284c7 100%);box-shadow:0 2px 8px rgba(2,132,199,0.28),inset 0 1px 0 rgba(255,255,255,0.28)}.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:#334155;white-space:nowrap;max-width:170px;font-variant-numeric:tabular-nums}.status em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.status i{width:6px;height:6px;border-radius:50%;flex:none;background:#0ea5e9}.dock.dark .status{color:#cbd5e1}.status.running{color:#b45309}.status.running i{background:#f59e0b;animation:jpPulse 1.2s ease-in-out infinite}.dock.dark .status.running{color:#fbbf24}.status.done{color:#047857}.status.done i{background:#10b981}.dock.dark .status.done{color:#34d399}.status.warn i{background:#0ea5e9}.status.err{color:#dc2626}.status.err i{background:#ef4444}.dock.dark .status.err{color:#f87171}.sep{width:1px;height:18px;background:rgba(15,23,42,0.1);flex:none}.dock.dark .sep{background:rgba(255,255,255,0.12)}.acts{display:inline-flex;align-items:center;gap:4px;margin-left:-2px}.ic{width:30px;height:30px;padding:0;border:0;border-radius:999px;background:transparent;color:#475569;display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s,transform .14s}.dock.dark .ic{color:#94a3b8}.ic:hover{background:rgba(15,23,42,0.06);color:#0f172a}.dock.dark .ic:hover{background:rgba(255,255,255,0.1);color:#f8fafc}.ic:active{transform:scale(0.92)}.panel-btn{width:auto;height:30px;padding:0 11px 0 9px;display:inline-flex;align-items:center;gap:5px;background:rgba(11,99,209,0.09);color:#0b63d1;font:600 12.5px/1 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;white-space:nowrap}.dock.dark .panel-btn{background:rgba(56,189,248,0.16);color:#7dd3fc}.panel-btn:hover{background:rgba(11,99,209,0.16);color:#084fb0}.dock.dark .panel-btn:hover{background:rgba(56,189,248,0.26);color:#bae6fd}.tip{position:fixed;right:20px;bottom:calc(16% + 56px);max-width:290px;background:rgba(15,18,24,0.94);backdrop-filter:blur(12px);color:#fff;padding:8px 13px;border-radius:11px;font:400 13px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.24);z-index:2147483646;opacity:0;transform:translateY(6px) scale(0.97);pointer-events:none;transition:opacity .22s,transform .22s cubic-bezier(0.22,1,0.36,1)}.tip.on{opacity:1;transform:translateY(0) scale(1)}</style>'
+  shadow.innerHTML = '<style>@keyframes jpPulse{0%,100%{opacity:1}50%{opacity:.35}}.dock{position:fixed;right:20px;bottom:16%;z-index:2147483646;display:flex;align-items:center;justify-content:flex-end;font-family:"SF Pro Text",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Segoe UI","Microsoft YaHei",sans-serif}.fab{position:relative;width:48px;height:48px;padding:0;border:0;border-radius:14px;background:transparent;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 22px rgba(20,20,22,0.22);transition:transform .18s ease,opacity .18s ease}.fab svg{width:48px;height:48px;display:block;border-radius:14px}.fab:hover{transform:scale(1.04)}.fab:active{transform:scale(0.95)}.dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;opacity:0;transform:scale(0.6);transition:opacity .18s,transform .18s}.fab.running .dot{opacity:1;transform:scale(1);background:#d97706}.fab.done .dot{opacity:1;transform:scale(1);background:#15803d}.fab.warn .dot{opacity:1;transform:scale(1);background:#3b5bdb}.fab.err .dot{opacity:1;transform:scale(1);background:#dc2626}.bar{display:flex;align-items:center;gap:10px;height:46px;padding:5px 7px 5px 6px;border-radius:999px;background:rgba(255,255,255,0.94);backdrop-filter:saturate(160%) blur(20px);-webkit-backdrop-filter:saturate(160%) blur(20px);box-shadow:0 12px 32px -6px rgba(20,20,22,0.16),0 2px 6px rgba(20,20,22,0.06);transform-origin:right center;opacity:0;transform:translateX(8px) scale(0.96);pointer-events:none;position:absolute;right:0;transition:opacity .18s ease,transform .2s cubic-bezier(0.22,1,0.36,1)}.dock.dark .bar{background:rgba(27,27,32,0.92);box-shadow:0 14px 36px rgba(0,0,0,0.55)}.dock.open .bar{opacity:1;transform:translateX(0) scale(1);pointer-events:auto;position:relative}.dock.open .fab{opacity:0;transform:scale(0.86);pointer-events:none;position:absolute;right:0}.go{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px 0 13px;border:0;border-radius:999px;background:#141416;color:#fff;font:700 13px/1 "Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px -3px rgba(20,20,22,0.32);transition:background .15s ease,transform .12s ease}.dock.dark .go{background:#f4f4f2;color:#111113}.go:hover{background:#27272a}.dock.dark .go:hover{background:#ffffff}.go:active{transform:scale(0.96)}.go.running{background:#d97706;color:#fff}.go.done{background:#15803d;color:#fff}.go.warn{background:#141416;color:#fff}.dock.dark .go.warn{background:#f4f4f2;color:#111113}.status{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:400;color:#52525b;white-space:nowrap;max-width:165px;font-variant-numeric:tabular-nums}.status em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.status i{width:6px;height:6px;border-radius:50%;flex:none;background:#787570}.dock.dark .status{color:#a1a1aa}.status.running{color:#b45309;font-weight:700}.status.running i{background:#d97706;animation:jpPulse 1.2s ease-in-out infinite}.dock.dark .status.running{color:#fbbf24}.status.done{color:#15803d;font-weight:700}.status.done i{background:#15803d}.dock.dark .status.done{color:#4ade80}.status.err{color:#dc2626}.status.err i{background:#dc2626}.sep{width:1px;height:16px;background:rgba(20,20,22,0.08);flex:none}.dock.dark .sep{background:rgba(255,255,255,0.1)}.acts{display:inline-flex;align-items:center;gap:4px}.ic{width:30px;height:30px;padding:0;border:0;border-radius:999px;background:transparent;color:#787570;display:grid;place-items:center;cursor:pointer;transition:background .14s,color .14s}.dock.dark .ic{color:#8e8d94}.ic:hover{background:#f2f1ed;color:#141416}.dock.dark .ic:hover{background:#25252b;color:#f4f4f2}.panel-btn{width:auto;height:30px;padding:0 12px 0 10px;display:inline-flex;align-items:center;gap:5px;background:rgba(59,91,219,0.09);color:#3b5bdb;font:700 12px/1 "Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;white-space:nowrap}.dock.dark .panel-btn{background:rgba(124,150,255,0.16);color:#7c96ff}.panel-btn:hover{background:rgba(59,91,219,0.15)}.dock.dark .panel-btn:hover{background:rgba(124,150,255,0.24)}.tip{position:fixed;right:20px;bottom:calc(16% + 58px);max-width:290px;background:#141416;color:#fff;padding:8px 16px;border-radius:999px;font:400 12.5px/1.4 "Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 10px 26px rgba(20,20,22,0.24);z-index:2147483646;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .18s,transform .18s ease}.tip.on{opacity:1;transform:translateY(0)}</style>'
   shadow.append(pageTip, dock)
   const dockMQ = window.matchMedia('(prefers-color-scheme: dark)')
   let dockTheme = 'system'

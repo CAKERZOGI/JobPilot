@@ -15,11 +15,6 @@ function field(label,widget){let n=el('label',label);n.append(widget);return n}
 const select=(options,value)=>{let n=el('select');options.forEach(x=>n.add(new Option(x,x)));if(value)n.value=value;return n}
 window.onunhandledrejection=e=>toast(e.reason.message)
 const THEME_MODES=[['light','浅色'],['dark','深色'],['system','跟随系统']]
-const THEME_ICONS={
- light:'<svg viewBox="0 0 20 20" width="15" height="15"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/></svg>',
- dark:'<svg viewBox="0 0 20 20" width="15" height="15"><path d="M15.8 12.6A6.5 6.5 0 0 1 7.4 4.2a6.6 6.6 0 1 0 8.4 8.4Z"/></svg>',
- system:'<svg viewBox="0 0 20 20" width="15" height="15"><rect x="2.5" y="3.5" width="15" height="10" rx="2"/><path d="M7 16.5h6M10 13.5v3"/></svg>'
-}
 const themeMQ=window.matchMedia('(prefers-color-scheme: dark)')
 let currentTheme='system'
 const themeListeners=new Set()
@@ -34,24 +29,128 @@ function setTheme(mode){
  applyTheme(mode)
  chrome.storage.local.set({theme:currentTheme})
 }
-function themeSwitch(){
- const wrap=el('div','','theme-seg')
- const btns=THEME_MODES.map(([k,label])=>{
-  const b=el('button',label);b.type='button';b.dataset.mode=k
-  b.onclick=()=>setTheme(k)
-  wrap.append(b);return b
+function mountPixelCanvas(host,size){
+ const dpr=Math.min(window.devicePixelRatio||1,2)
+ const cv=document.createElement('canvas')
+ cv.width=size*dpr;cv.height=size*dpr
+ cv.style.width=size+'px';cv.style.height=size+'px'
+ const ctx=cv.getContext('2d')
+ // 13x13 pixel-art bitmaps for Crescent Moon (+stars) and Sun (+rays)
+ const moonMap=[
+  '.............',
+  '........#....',
+  '....##....#..',
+  '...###.......',
+  '..####.......',
+  '..####.......',
+  '..#####......',
+  '..######.....',
+  '...########..',
+  '....#######..',
+  '.....#####...',
+  '.............',
+  '.............'
+ ]
+ const sunMap=[
+  '......#......',
+  '......#......',
+  '..#.......#..',
+  '.....###.....',
+  '....#####....',
+  '##..#####..##',
+  '....#####....',
+  '....#####....',
+  '.....###.....',
+  '..#.......#..',
+  '......#......',
+  '......#......',
+  '.............'
+ ]
+ const pts=map=>{
+  const out=[]
+  for(let y=0;y<map.length;y++)for(let x=0;x<map[y].length;x++)if(map[y][x]==='#')out.push([x,y])
+  return out
+ }
+ const mp=pts(moonMap),sp=pts(sunMap),N=Math.max(mp.length,sp.length)
+ const particles=Array.from({length:N},(_,i)=>{
+  const a=mp[i%mp.length],b=sp[i%sp.length]
+  const ang=((i*137.5)%360)*Math.PI/180
+  const rad=2.4+(i%5)*0.95
+  return {mx:a[0],my:a[1],sx:b[0],sy:b[1],dx:Math.cos(ang)*rad,dy:Math.sin(ang)*rad,ph:(i%7)*0.03}
  })
- const sync=m=>btns.forEach(b=>b.className=b.dataset.mode===m?'on':'')
+ let progress=document.documentElement.dataset.theme==='dark'?0:1
+ let target=progress,raf=0,lastT=0
+ const drawFrame=p=>{
+  ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,size,size)
+  const pad=size*0.17,cell=(size-pad*2)/13,dot=Math.max(1.2,cell*0.78)
+  const c=Math.round(255*(1-p)+28*p)
+  const alphaGlow=(1-p)*0.55
+  for(const pt of particles){
+   const t=Math.max(0,Math.min(1,(p-pt.ph*0.5)/(1-pt.ph*0.5)))
+   const e=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2
+   const sc=Math.sin(e*Math.PI)
+   const gx=pt.mx+(pt.sx-pt.mx)*e+pt.dx*sc
+   const gy=pt.my+(pt.sy-pt.my)*e+pt.dy*sc
+   const x=pad+gx*cell,y=pad+gy*cell
+   ctx.fillStyle=`rgba(${c},${c},${Math.min(255,c+(1-p)*12)},${0.94-sc*0.2})`
+   if(alphaGlow>0.12&&sc<0.6){ctx.shadowColor='rgba(165,180,255,'+alphaGlow+')';ctx.shadowBlur=3}
+   else ctx.shadowBlur=0
+   ctx.fillRect(x,y,dot,dot)
+  }
+  ctx.restore()
+ }
+ const step=now=>{
+  if(!lastT)lastT=now
+  const dt=Math.min(40,now-lastT);lastT=now
+  const speed=dt/460
+  if(progress<target)progress=Math.min(target,progress+speed)
+  else if(progress>target)progress=Math.max(target,progress-speed)
+  drawFrame(progress)
+  if(Math.abs(progress-target)>0.001)raf=requestAnimationFrame(step)
+  else{raf=0;lastT=0}
+ }
+ drawFrame(progress)
+ host.append(cv)
+ return isLight=>{
+  target=isLight?1:0
+  if(!raf){lastT=0;raf=requestAnimationFrame(step)}
+ }
+}
+function attachPixelToggle(b,compact){
+ b.classList.add('px-toggle')
+ if(compact)b.classList.add('compact')
+ b.innerHTML='<span class="px-track"><span class="px-thumb"></span></span>'
+ const thumb=b.querySelector('.px-thumb')
+ const animate=mountPixelCanvas(thumb,compact?20:28)
+ const sync=(mode,resolved)=>{
+  const isLight=resolved!=='dark'
+  b.dataset.light=isLight?'1':'0'
+  b.title=(isLight?'浅色':'深色')+(mode==='system'?'（跟随系统）':'')+' · 点击切换'
+  b.setAttribute('aria-label',b.title)
+  animate(isLight)
+ }
+ b.onclick=()=>{
+  const resolved=document.documentElement.dataset.theme==='dark'?'dark':'light'
+  const next=resolved==='dark'?'light':'dark'
+  setTheme(next)
+ }
+ themeListeners.add(sync)
+ sync(currentTheme,document.documentElement.dataset.theme||(themeMQ.matches?'dark':'light'))
+}
+function themeSwitch(){
+ const wrap=el('div','','theme-bar')
+ const tog=el('button','','px-toggle');tog.type='button'
+ attachPixelToggle(tog,false)
+ const sys=el('button','跟随系统','theme-sys');sys.type='button'
+ sys.onclick=()=>setTheme('system')
+ const sync=m=>{sys.className='theme-sys'+(m==='system'?' on':'')}
  themeListeners.add(sync);sync(currentTheme)
+ wrap.append(tog,sys)
  return wrap
 }
 function bindThemeBtn(b){
  if(!b)return
- const order=['light','dark','system']
- const labels={light:'浅色',dark:'深色',system:'跟随系统'}
- const sync=m=>{b.innerHTML=THEME_ICONS[m];b.title='外观：'+labels[m]+'（点击切换）';b.setAttribute('aria-label',b.title)}
- b.onclick=()=>{const next=order[(order.indexOf(currentTheme)+1)%order.length];setTheme(next);toast('外观已切换为：'+labels[next])}
- themeListeners.add(sync);sync(currentTheme)
+ attachPixelToggle(b,true)
 }
 chrome.storage.local.get('theme').then(r=>applyTheme(r.theme||'system')).catch(()=>applyTheme('system'))
 chrome.storage.onChanged.addListener((c,area)=>{if(area==='local'&&c.theme)applyTheme(c.theme.newValue||'system')})

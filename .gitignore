@@ -4,6 +4,8 @@ host/ocr_lib/
 host/host.json
 host/cli.txt
 host/start.cmd
+host/start.exe
+host/start.cs
 
 # 真实网申页面与备份可能含个人资料，只在本机保留
 真实网申测试页面/

@@ -22,28 +22,26 @@ function draw(x){
  const needs=x.list.filter(f=>f.required),other=x.list.filter(f=>!f.required)
  let target=$('current')
  const running=x.active&&!x.paused&&(x.busy||x.identifying||x.picking)
- const pillText=x.error?'填写出错：'+x.error
+ const pillText=x.error?'出错：'+x.error
   :x.paused?'已暂停'
-  :!x.active?'未开始 · 点击下方按钮启动'
-  :x.busy?'正在填写 · AI 正在定制经历文案…'
-  :x.identifying?'正在填写 · AI 正在识别未匹配字段…'
-  :x.picking?'正在填写 · 正在操作下拉框与日期…'
-  :x.list.length?'填写已完成 · 剩 '+x.list.length+' 项待处理'
-  :'填写已完成 · 全部填完'
- const pillCls='status-pill '+(x.error?'st-err':x.paused||!x.active?'st-idle':running?'st-run':x.list.length?'st-warn':'st-done')
+  :!x.active?'就绪'
+  :x.busy?'AI 定制文案中…'
+  :x.identifying?'AI 识别字段中…（耗时与所选模型有关）'
+  :x.picking?'操作下拉与日期中…'
+  :x.list.length?'已完成 · 剩 '+x.list.length+' 项'
+  :'全部填完'
+ const pillCls='status-inline '+(x.error?'st-err':x.paused||!x.active?'st-idle':running?'st-run':x.list.length?'st-warn':'st-done')
  const titleEl=el('div',x.title||x.url,'page-title')
  titleEl.title=x.title||x.url
- target.replaceChildren(el('div',pillText,pillCls),titleEl)
+ target.replaceChildren(titleEl,el('div',pillText,pillCls))
  if(x.active){
    const stats=el('div','','stats')
    const mk=(num,lab,cls)=>{const s=el('div','','stat '+(cls||''));s.append(el('b',String(num)),el('span',lab));return s}
-   stats.append(mk(x.written??0,'本次写入','good'),mk(Math.max(0,(x.success??0)-(x.written??0)),'已一致',''),mk(x.list.length,'待处理',x.list.length?'warn':'good'))
+   stats.append(mk(x.written??0,'已写入','good'),mk(Math.max(0,(x.success??0)-(x.written??0)),'已一致',''),mk(x.list.length,'待处理',x.list.length?'warn':'good'))
    target.append(stats)
    const meta=el('div','','meta-line')
-   meta.append(el('span',(x.platform||'通用')+' · 扫描 '+(x.scanned??0)+' 项 · 可定制 '+x.fields.length+' 项'),el('span',x.first!=null?'首项 '+x.first+' ms':''))
+   meta.append(el('span',(x.platform||'通用')+' · 扫描 '+(x.scanned??0)+' · 可定制 '+x.fields.length),el('span',x.first!=null?x.first+' ms':''))
    target.append(meta)
- }else{
-   target.append(el('small','点击「一键填写」快速填入基础资料，或粘贴岗位 JD 进行按岗定制。'))
  }
  if(x.saved)target.append(el('p','已点击栏目保存 '+x.saved+' 次，请以网站结果为准'))
  if(x.learnedCount)target.append(el('p','已自动学习 '+x.learnedCount+' 项：'+(x.learnedRecent?.join('、')||'下次遇到将自动填写'),'good'))
@@ -61,22 +59,23 @@ function draw(x){
  $('pause').textContent=x.paused?'继续':'暂停'
  const issues=$('issues');issues.replaceChildren()
  if(x.list.length){
-   let box=el('section')
-   const hdr=row(el('h2','未填或待处理 · '+x.list.length))
-   if(x.failed)hdr.append(btn('重新填写失败项',async()=>draw(await cmd('retry')),'ghost'))
-   box.append(hdr,el('small','「定位」跳到框里手填（自动学习）；「指定资料」绑定资料库字段并立即填入；在管理中心补全后点右上角重试。','helper-note'))
+   let box=el('section','','pane-sec')
+   const hdr=el('div','','sec-bar')
+   hdr.append(el('span','待处理 · '+x.list.length,'sec-kicker'))
+   if(x.failed)hdr.append(btn('重试失败项',async()=>draw(await cmd('retry')),'link-btn'))
+   box.append(hdr)
    const reasons=new Map()
    for(const f of x.list)reasons.set(f.why,(reasons.get(f.why)||0)+1)
-   box.append(el('small',[...reasons].map(([why,n])=>why+' '+n).join(' · ')))
-   if(needs.length)box.append(el('h3','明确必填 · '+needs.length))
+   box.append(el('div',[...reasons].map(([why,n])=>why+' '+n).join(' · '),'sub-meta'))
+   if(needs.length)box.append(el('div','必填 · '+needs.length,'sub-head'))
    const extra=el('details')
-   extra.append(el('summary','其他未填或异常 · '+other.length+'（未确认必填）'))
+   extra.append(el('summary','其他未填 · '+other.length))
    for(let f of [...needs,...other]){
      let line=el('div','','issue-row')
      let infoBox=el('div','','issue-info')
      infoBox.append(el('b',f.label),el('span',f.why))
      let acts=el('div','','issue-acts')
-     acts.append(btn('定位',()=>cmd('locate',{id:f.id}),'ghost'),btn('指定资料',()=>map(f)))
+     acts.append(btn('定位',()=>cmd('locate',{id:f.id}),'row-btn'),btn('指定',()=>map(f),'row-btn'))
      line.append(infoBox,acts)
      ;(f.required?box:extra).append(line)
    }
@@ -84,17 +83,16 @@ function draw(x){
    issues.append(box)
  }
  if(x.attachments?.length){
-   const aBox=el('section')
+   const aBox=el('section','','pane-sec')
    const reqAtt=x.attachments.filter(a=>a.required),optAtt=x.attachments.filter(a=>!a.required)
-   aBox.append(
-     row(el('h2','待上传附件 · '+x.attachments.length)),
-     el('small','浏览器安全限制无法自动选择本地文件，请点击「定位」手动上传对应材料。','helper-note')
-   )
+   const ahdr=el('div','','sec-bar')
+   ahdr.append(el('span','待上传附件 · '+x.attachments.length,'sec-kicker'),el('span','需手动选择文件','sec-hint'))
+   aBox.append(ahdr)
    for(const a of [...reqAtt,...optAtt]){
      const line=el('div','','attach-row'+(a.required?'':' opt'))
      const txt=el('div','','issue-info')
-     txt.append(el('b',(a.required?'* ':'')+a.label),el('span',(a.required?'必填附件 · ':'选填附件 · ')+a.hint))
-     line.append(txt,btn('定位',()=>cmd('locateAttach',{id:a.id}),'ghost'))
+     txt.append(el('b',(a.required?'* ':'')+a.label),el('span',(a.required?'必填 · ':'选填 · ')+a.hint))
+     line.append(txt,btn('定位',()=>cmd('locateAttach',{id:a.id}),'row-btn'))
      aBox.append(line)
    }
    issues.append(aBox)
@@ -152,7 +150,11 @@ function rewrite(text,item,x){
    }catch(e){status.textContent=e.message}
  }),btn('放入草稿',()=>{if(selected)text.setRangeText(a.value,start,end);else text.value=a.value;d.close()},'primary')))
 }
-$('jd').oninput=()=>{jdChanged=true;chrome.storage.session.set({['jd'+id]:$('jd').value})}
+function syncGenerateBtn(){
+ const has=$('jd').value.trim().length>0
+ $('generate').className=(has?'primary':'ghost')+' full-btn'
+}
+$('jd').oninput=()=>{jdChanged=true;syncGenerateBtn();chrome.storage.session.set({['jd'+id]:$('jd').value})}
 $('center').onclick=()=>rpc('center')
 for(let op of ['pause','undo'])$(op).onclick=guard(async()=>draw(await cmd(op)))
 $('start').onclick=guard(async()=>{
@@ -194,6 +196,7 @@ async function init(){
  try{
    draw(await cmd('state'));await trust()
    let v=(await chrome.storage.session.get('jd'+id))['jd'+id];if(v&&v!==cur.jd){$('jd').value=v;jdChanged=true}
+   syncGenerateBtn()
    logs=await rpc('records');draw(await cmd('state'))
  }catch(e){$('current').textContent='请在网申页面打开。已打开的网页请刷新后重试。'+e.message}
 }

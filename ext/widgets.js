@@ -5,9 +5,9 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   const panels = [
     jpPlatform.panels,
     '[role=listbox]', '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
-    '.t-cascader__panel', '.el-select-dropdown', '.ant-select-dropdown',
+    '.t-cascader__panel', '.el-select-dropdown', '.ant-select-dropdown', '.rocket-select-dropdown',
     '.common-unmodeled-layer', '.area-selector-container', '.el-cascader__dropdown',
-    '.ant-cascader-dropdown', '.ant-picker-dropdown', '.el-picker-panel',
+    '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
     '.autocomplete-suggestions'
   ].filter(Boolean).join(',')
@@ -17,7 +17,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     jpPlatform.tree.tree_node_selector,
     '[role=option]', '.t-select-option', '.t-cascader__item',
     '.phoenix-selectList__listItem', '.list-item-container',
-    '.el-select-dropdown__item', '.ant-select-item-option', '.area-item-name',
+    '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.area-item-name',
     '.ant-cascader-menu-item', '.el-cascader-node', '.autocomplete-suggestion'
   ].filter(Boolean).join(',')
 
@@ -57,14 +57,17 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   }
 
   const norm = x => String(x || '').normalize('NFKC').replace(/\s/g, '').toLowerCase()
-  const text = o => (o.querySelector('.ud__tree__node__label,.area-text-label,.ant-select-item-option-content,.el-cascader-node__label,.t-select-option__content') || o).textContent.trim()
+  const text = o => (o.querySelector('.ud__tree__node__label,.area-text-label,.ant-select-item-option-content,.rocket-select-item-option-content,.el-cascader-node__label,.t-select-option__content') || o).textContent.trim()
   const available = o => vis(o) && !o.matches(
     '[disabled],[aria-disabled=true],.is-disabled,.t-is-disabled,' +
-    '.ant-select-item-option-disabled,.ant-picker-cell-disabled,.t-date-picker__cell--disabled,' +
+    '.ant-select-item-option-disabled,.rocket-select-item-option-disabled,.ant-picker-cell-disabled,.t-date-picker__cell--disabled,' +
     '.disabled,.prev-month,.next-month,.t-date-picker__cell--additional,' +
     '.phoenix-calendar-disabled-cell,.phoenix-calendar-month-panel-cell-disabled,' +
     '.phoenix-calendar-last-month-cell,.phoenix-calendar-next-month-btn-day,' +
-    '.phoenix-calendar-year-panel-last-decade-cell,.phoenix-calendar-year-panel-next-decade-cell'
+    '.phoenix-calendar-year-panel-last-decade-cell,.phoenix-calendar-year-panel-next-decade-cell,' +
+    '.ant-calendar-disabled-cell,.ant-calendar-month-panel-cell-disabled,' +
+    '.ant-calendar-last-month-cell,.ant-calendar-next-month-btn-day,' +
+    '.ant-calendar-year-panel-last-decade-cell,.ant-calendar-year-panel-next-decade-cell'
   )
 
   function options(box) {
@@ -105,6 +108,13 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       return ax[ax.length - 1] === av[av.length - 1] && (ax.length === 1 || av.length === 1)
     }
     if (f.k === '民族') return x.replace(/族$/, '') === v.replace(/族$/, '')
+    if (f.k === '奖项级别') return x.replace(/(?:奖励|奖项|荣誉|奖)$/, '') === v.replace(/(?:奖励|奖项|荣誉|奖)$/, '')
+    if (f.k === '学校名称') return x.replace(/[（(].*[）)]$/, '') === v.replace(/[（(].*[）)]$/, '')
+    if (f.k === '专业排名') {
+      const pct = s => s.replace(/（[^）]*）|\([^)]*\)/g, '').match(/(\d+(?:\.\d+)?)\s*%/)?.[1]
+      const px = pct(x), pv = pct(v)
+      if (px && pv && px === pv && !/后|倒数/.test(x) && !/-\s*\d+%/.test(x)) return true
+    }
     if (/时间|日期/.test(f.k)) {
       const digits = t => t.match(/\d+/g)?.map(Number).join('-')
       const dx = digits(x), dv = digits(v)
@@ -117,7 +127,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   function popup(e, host, prior) {
     const id = e.getAttribute('aria-controls') || host.getAttribute('aria-controls') || e.getAttribute('aria-owns')
     let box = id && document.getElementById(id.split(' ')[0])
-    if (box) box = box.closest('.common-unmodeled-layer,.ant-select-dropdown,.el-select-dropdown,.ant-picker-dropdown,.t-popup') || box
+    if (box) box = box.closest('.common-unmodeled-layer,.ant-select-dropdown,.rocket-select-dropdown,.el-select-dropdown,.ant-picker-dropdown,.ant-calendar-picker-container,.t-popup') || box
     if (box && vis(box)) return box
     const open = all(panels).filter(b => !prior.has(b) && vis(b) && !b.matches('.common-unmodeled-layer-hidden'))
     const outer = open.filter(b => !open.some(p => p !== b && p.contains(b)))
@@ -250,12 +260,12 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       target.click()
     }
 
-    const yearBtn = box.querySelector('.ant-picker-year-btn,.el-date-picker__header-label,[class*="phoenix-calendar-year-select"],[class*="phoenix-calendar-month-panel-year-select"]')
+    const yearBtn = box.querySelector('.ant-picker-year-btn,.ant-calendar-year-select,.ant-calendar-month-panel-year-select,.el-date-picker__header-label,[class*="phoenix-calendar-year-select"],[class*="phoenix-calendar-month-panel-year-select"]')
     if (yearBtn && available(yearBtn)) {
       yearBtn.click()
-    } else if (!box.querySelector('.ant-picker-year-panel,.el-year-table,.phoenix-calendar-year-panel')) {
-      // Fallback: try typing into phoenix-calendar-input if present
-      const calInp = box.querySelector('.phoenix-calendar-input')
+    } else if (!box.querySelector('.ant-picker-year-panel,.ant-calendar-year-panel,.el-year-table,.phoenix-calendar-year-panel')) {
+      // Fallback: try typing into phoenix-calendar-input / ant-calendar-input if present
+      const calInp = box.querySelector('.phoenix-calendar-input,.ant-calendar-input')
       if (calInp && vis(calInp)) {
         set(calInp, iso)
         calInp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
@@ -319,9 +329,9 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     }
 
     const levels = [
-      '.ant-picker-year-panel td,.el-year-table td,.phoenix-calendar-year-panel td',
-      '.ant-picker-month-panel td,.el-month-table td,.phoenix-calendar-month-panel td',
-      '.ant-picker-date-panel td.ant-picker-cell-in-view,.el-date-table td.available,.phoenix-calendar-date-panel td'
+      '.ant-picker-year-panel td,.ant-calendar-year-panel td,.el-year-table td,.phoenix-calendar-year-panel td',
+      '.ant-picker-month-panel td,.ant-calendar-month-panel td,.el-month-table td,.phoenix-calendar-month-panel td',
+      '.ant-picker-date-panel td.ant-picker-cell-in-view,.ant-calendar-tbody td,.el-date-table td.available,.phoenix-calendar-date-panel td'
     ]
     const parts = [m[1], m[2], m[3] || (allowDefaultDay ? '01' : null)]
     for (const [i, sel] of levels.entries()) {
@@ -338,8 +348,8 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
           const back = +parts[0] < Math.min(...shown)
           const button = box.querySelector(
             back
-              ? '.ant-picker-header-super-prev-btn,.el-date-picker__prev-btn .el-icon-d-arrow-left,.el-icon-d-arrow-left,.phoenix-calendar-year-panel-prev-decade-btn'
-              : '.ant-picker-header-super-next-btn,.el-date-picker__next-btn .el-icon-d-arrow-right,.el-icon-d-arrow-right,.phoenix-calendar-year-panel-next-decade-btn'
+              ? '.ant-picker-header-super-prev-btn,.ant-calendar-year-panel-prev-decade-btn,.el-date-picker__prev-btn .el-icon-d-arrow-left,.el-icon-d-arrow-left,.phoenix-calendar-year-panel-prev-decade-btn'
+              : '.ant-picker-header-super-next-btn,.ant-calendar-year-panel-next-decade-btn,.el-date-picker__next-btn .el-icon-d-arrow-right,.el-icon-d-arrow-right,.phoenix-calendar-year-panel-next-decade-btn'
           )
           if (!button || !available(button)) return false
           button.click()
@@ -347,8 +357,8 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
         }
       }
       if (i === 1 && !all(sel, box).filter(available).length) {
-        // On rc-calendar/phoenix-calendar DatePicker, clicking a year returns to date-panel; click month-select to open month-panel.
-        const monthBtn = box.querySelector('.ant-picker-month-btn,.phoenix-calendar-month-select')
+        // On rc-calendar/ant-calendar/phoenix-calendar DatePicker, clicking a year returns to date-panel; click month-select to open month-panel.
+        const monthBtn = box.querySelector('.ant-picker-month-btn,.ant-calendar-month-select,.phoenix-calendar-month-select')
         if (monthBtn && available(monthBtn)) monthBtn.click()
       }
       const cell = await wait(() => unique(all(sel, box).filter(available), t => {
@@ -526,7 +536,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       e.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
       e.click()
       menu = panel()
-      const dates = !f.part && /日期|时间/.test(f.k)
+      const dates = !f.part && /日期|时间|年月/.test(f.k || f.label || '')
       const isArea = region.test(f.k)
       if (!menu) menu = await wait(panel, 280, valid)
       if (!menu && host && host !== e && valid()) {
@@ -537,7 +547,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       if (!valid()) return
 
       let handledByBeisen = false
-      if (dates && menu && (menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-picker-panel,.el-picker-panel') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-picker-dropdown,.el-picker-panel'))) {
+      if (dates && menu && (menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-calendar,.ant-picker-panel,.el-picker-panel') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-calendar,.ant-calendar-picker-container,.ant-picker-dropdown,.el-picker-panel'))) {
         const allowDefaultDay = f.k !== '出生日期'
         if (!await calendar(menu, f.val, valid, current, allowDefaultDay)) {
           return fail(f, '日期控件未确认（或缺少具体日，未补造）')
@@ -550,7 +560,13 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
         clicked = true
         handledByBeisen = true
       } else {
-        const path = isArea ? splitArea(f.val) : [String(f.val)]
+        let path = isArea ? splitArea(f.val) : [String(f.val)]
+        const splitWrap = isArea && host.closest('.cascader-plugins-wrap')
+        if (splitWrap && path.length > 1) {
+          const sibs = all('.ant-select', splitWrap).filter(vis)
+          const segIdx = sibs.indexOf(host)
+          if (segIdx >= 0) path = [path[Math.min(segIdx, path.length - 1)]]
+        }
         for (let index = 0; index < path.length; index++) {
           if (!valid()) return
           // Single-level region dropdowns (e.g. province-only 籍贯) close immediately after index 0
@@ -564,16 +580,23 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
               return unique(list, t => areaName(t) === areaName(path[index])) ||
                 (index === 0 && path.length > 1 ? unique(list, t => areaName(t) === areaName(path[path.length - 1])) : null)
             }
-            return unique(list, t => norm(t) === norm(f.val)) || unique(list, matches)
+            return unique(list, t => norm(t) === norm(f.val)) || unique(list, matches) || (norm(f.val).length >= 2 && list.length === 1 && norm(text(list[0])).includes(norm(f.val)) ? list[0] : null)
           }
           let target = locate()
           if (!target && index === 0 && !dates) {
             if (f.part) target = await wait(locate, 250, valid)
             if (!target) {
-              const search = menu?.querySelector('input:not([readonly],[type=hidden])') || (e.tagName === 'INPUT' && !e.readOnly ? e : null)
-              if (search && vis(search) && search.matches('input:not([type=password],[type=file])')) {
+              const search = menu?.querySelector('input:not([readonly],[type=hidden])')
+                || host.querySelector('input:not([readonly],[type=hidden])')
+                || host.querySelector('.rocket-select-selection-search-input,.ant-select-selection-search-input,.ant-select-search__field')
+                || (e.tagName === 'INPUT' && !e.readOnly ? e : null)
+              const canType = search && search.isConnected && !search.disabled &&
+                (vis(search) || search.matches('.rocket-select-selection-search-input,.ant-select-selection-search-input,.ant-select-search__field'))
+              if (canType && search.matches('input:not([type=password],[type=file])')) {
                 typed = search === e
-                const queryVal = f.part && (f.part.unit === '月' || f.part.unit === '日') ? String(Number(f.val)) : (isArea ? path[0] : String(f.val))
+                search.focus({ preventScroll: true })
+                const rawVal = /^(考试名称|外语等级)$/.test(f.k) ? String(f.val).replace(/[（(][^）)]*[）)]/g, '').trim() : String(f.val)
+                const queryVal = f.part && (f.part.unit === '月' || f.part.unit === '日') ? String(Number(f.val)) : (isArea ? path[0] : rawVal)
                 set(search, queryVal, true)
               }
             }
@@ -676,6 +699,11 @@ function jobPilotAlias(key, x, y) {
     考试名称: [['cet-4', 'cet4', '大学英语四级', '英语四级', '四级'], ['cet-6', 'cet6', '大学英语六级', '英语六级', '六级'], ['ielts', '雅思'], ['toefl', '托福']],
     外语等级: [['cet-4', 'cet4', '大学英语四级', '英语四级', '四级'], ['cet-6', 'cet6', '大学英语六级', '英语六级', '六级'], ['ielts', '雅思'], ['toefl', '托福']]
   }
+  const stripParen = s => String(s || '').toLowerCase().replace(/[（(][^）)]*[）)]/g, '').trim()
   const nx = String(x || '').toLowerCase(), ny = String(y || '').toLowerCase()
-  return values[key]?.some(a => a.map(s => s.toLowerCase()).includes(nx) && a.map(s => s.toLowerCase()).includes(ny)) || false
+  const sx = stripParen(x), sy = stripParen(y)
+  return values[key]?.some(a => {
+    const lower = a.map(s => s.toLowerCase())
+    return (lower.includes(nx) || lower.includes(sx)) && (lower.includes(ny) || lower.includes(sy))
+  }) || false
 }

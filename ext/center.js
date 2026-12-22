@@ -19,20 +19,103 @@ pages.forEach((name,i)=>{
 const persist=async()=>{
  await save('profile',profile);dirty=false;toast('资料已加密保存到本机');render()
 }
+const FIELD_HINTS={
+ 姓名:'如 张三',性别:'填 男 或 女',手机号:'11 位手机号，如 13800138000',邮箱:'常用投递邮箱，如 name@example.com',
+ 出生日期:'如 2002-05-18（建议精确到日）',民族:'如 汉族',政治面貌:'如 共青团员 / 中共党员 / 群众',
+ 国籍:'如 中国',证件类型:'如 身份证',身份证号:'18 位证件号（仅加密存于本机）',
+ 籍贯:'建议「省+市」，如 浙江省杭州市',户籍地:'建议「省+市」，如 浙江省杭州市',
+ 生源地:'高考所在地，建议「省+市」，如 浙江省杭州市',现居地:'当前居住省市，如 上海市',
+ 详细地址:'省市区+街道门牌号',邮编:'6 位邮政编码',微信号:'微信号（非昵称）',
+ 紧急联系人:'如 父亲或母亲姓名',紧急联系电话:'11 位手机号',婚姻状况:'如 未婚 / 已婚',
+ 身高:'仅填数字(cm)，如 175',体重:'仅填数字(kg)，如 65',健康状况:'如 良好 / 健康',
+ 兵役情况:'如 未服兵役',驾驶证:'如 C1 / 无',血型:'如 A / B / O / AB',
+ 外语等级:'如 CET-6 / CET-4 / 雅思 7.0',计算机等级:'如 全国计算机二级',专业技术职称:'如 无 / 初级会计师 / 助理工程师',第一次工作时间:'如 2026-07（应届生可留空）',工作年限:'仅填数字，应届生填 0',QQ:'QQ 号（选填）',固定电话:'区号-号码，如 010-12345678（无则留空）',
+ 学校名称:'学校官方全称，如 复旦大学',学历:'如 高中 / 本科 / 硕士 / 博士',学位:'如 学士 / 硕士 / 博士',
+ 专业名称:'官方专业全称，如 计算机科学与技术',学院:'学院全称，如 信息工程学院',
+ 入学时间:'如 2023-09',毕业时间:'如 2026-06（在读填预计毕业年月）',
+ GPA:'如 3.8 或 3.8/4.0',专业排名:'如 前10% 或 5/120',主修课程:'用顿号分隔核心课程',
+ 学习形式:'如 全日制',研究方向:'如 机器学习 / 绿色金融（无则留空）',是否海外教育:'填 是 或 否',辅修专业:'无辅修请留空',毕业论文:'论文题目（未发表可留空）',导师姓名:'导师姓名（选填）',学号:'在校学号（选填）',
+ 公司名称:'公司全称',职位名称:'如 产品实习生',所属部门:'如 产品部',工作地点:'如 北京市',
+ 开始时间:'如 2025-11',结束时间:'如 2026-01（在职可填 至今）',
+ 实习成果:'如 独立产出 3 份分析报告，提升复核效率 20%',工作成果:'写清可量化的核心产出与业绩',单位类型:'如 国企 / 民企 / 外企 / 事业单位 / 事务所',所属行业:'如 互联网 / 金融 / 审计 / 制造业',职位类别:'如 实习生 / 职能 / 技术 / 产品',离职原因:'如 实习期满 / 个人发展',
+ 项目名称:'项目完整名称',项目角色:'如 负责人 / 核心成员',组织名称:'如 学生会 / 金融协会 / 社会实践团队',
+ 期望城市:'如 上海市（多城用顿号分隔）',期望年薪:'如 20万',期望月薪:'如 15K',期望薪资:'如 20万/年',
+ 到岗时间:'如 2026-07-01 或 随时到岗',是否服从调剂:'填 是 或 否',是否接受基层工作:'填 是 或 否',是否有亲属任职:'填 否 或 是（如实填写）',
+ 奖项名称:'如 优秀毕业生 / 国家励志奖学金',获奖时间:'如 2025-06',奖项级别:'如 国家级 / 省级 / 校级 / 院级',颁发单位:'如 学校名称或主办方',
+ 语种:'如 英语 / 日语',考试名称:'如 CET-6 / 雅思 / 托福',考试时间:'如 2024-06',分数:'如 520 / 7.0',熟练程度:'如 入门 / 一般 / 良好 / 熟练 / 精通',听说能力:'如 一般 / 良好 / 熟练 / 精通',读写能力:'如 一般 / 良好 / 熟练 / 精通',
+ 技能名称:'如 Python / SQL / Excel',掌握程度:'如 入门 / 了解 / 熟悉 / 熟练 / 精通',证书名称:'如 证券从业资格证书 / 计算机二级',取得时间:'如 2024-09',成绩:'如 520 / 合格 / 二级甲等（无则留空）',证书编号:'证书上的官方编号（选填）',
+ 关系:'如 父亲 / 母亲',工作单位:'单位名称（个体户可填 个体户）',职务:'如 工程师 / 教师 / 职员',
+ 证明人姓名:'直属主管或导师姓名（选填）',证明人职位:'如 部门经理 / 项目负责人',经历类型:'如 社团活动 / 社会实践 / 志愿服务',
+ 工作描述:'写清真实动作、对象和结果，按岗定制会基于此提炼（不必提前润色）',
+ 项目描述:'写清项目背景、你的分工与可量化结果（不必提前润色）',
+ 活动描述:'写清你的角色与实际成果（不必提前润色）',
+ 自我评价:'写 3–5 条真实优势与经历支撑，按岗定制会自动贴合 JD',
+ 求职动机:'说明为什么选择目标行业/岗位，结合自身经历举例',
+ 职业规划:'简述 1–3 年内的成长目标与岗位深耕方向',
+ 兴趣爱好:'如 羽毛球、阅读、数据分析，可附带体现的协作或坚持特质',
+ 个人优势:'列出 2–3 项核心竞争力（如专业功底、工具能力、推进力）',
+ 个人不足:'写 1 项真实可改进的不足，以及你当前的改善做法',
+ 其他素材:'可补充作品亮点、额外技能或未归类的背景素材'
+}
 function summary(){
  let entries=groups.flatMap(g=>profile[g].flatMap(r=>forms[g].map(k=>r[k])))
  let n=entries.filter(Boolean).length,pc=Math.round(n/entries.length*100)
  let box=el('section','','hero'),ring=el('div','','meter'),txt=el('div')
- ring.style.background='conic-gradient(#0ea5e9 '+pc+'%,var(--line-strong) 0)';ring.append(el('b',pc+'%'))
- txt.append(el('h2',profile.基本资料[0].姓名||'完善你的网申资料'),el('p','已填写 '+n+' / '+entries.length+' 项，非适用项可以留空。'))
+ ring.style.background='conic-gradient(var(--blue) '+pc+'%,var(--surface-2) 0)';ring.append(el('b',pc+'%'))
+ txt.append(el('h2',profile.基本资料[0].姓名||'完善你的网申资料'),el('p','已填写 '+n+' / '+entries.length+' 项 · 资料越完整规范，网申本地秒填命中率越高（非适用项可留空）。'))
  let missing=['姓名','手机号','邮箱'].filter(k=>!profile.基本资料[0][k])
  txt.append(el('small',missing.length?'优先补充 '+missing.join('、'):'本人联系方式已录入 · 填写前请核对'))
  box.append(ring,txt);body.append(box)
 }
-const tabs=()=>{let n=el('div','','tabs');groups.forEach((g,i)=>{
- if(active===1&&![2,3,4].includes(i))return
- n.append(btn(g,()=>{groupIndex=i;render()},i===groupIndex?'on':''))
-});body.append(n)}
+const PROFILE_TAB_ORDER=[0,-1,1,8,2,3,11,5,6,12,4,9,7,10]
+const tabs=()=>{let n=el('div','','tabs')
+ const order=active===1?[2,3,4]:PROFILE_TAB_ORDER
+ for(const i of order){
+   if(i===-1)n.append(btn('个人记忆',()=>{groupIndex=-1;render()},groupIndex===-1?'on':''))
+   else n.append(btn(groups[i],()=>{groupIndex=i;render()},i===groupIndex?'on':''))
+ }
+ body.append(n)}
+function editMemory(){
+ let box=el('section')
+ const file=input('','','file');file.accept='.md,.txt,text/markdown,text/plain';file.style.display='none'
+ const copyPrompt=btn('复制提取提示词',async()=>{
+   await navigator.clipboard.writeText(MEMORY_EXTRACT_PROMPT)
+   toast('已复制提示词，发给最了解你、最常用的 AI 即可生成个人记忆')
+ })
+ const importBtn=btn('导入 .md / .txt',()=>file.click())
+ const countEl=el('small','','helper-note')
+ const updateCount=()=>{
+   const len=(profile._memory||'').trim().length
+   countEl.textContent='当前 '+len+' / 6000 字 · 仅在本机加密保存，不影响本地秒填速度；AI 推导非标问题（如是否保研、考证进度、外派意愿）或按岗定制时自动参考。'
+ }
+ const memArea=area(profile._memory||'','点击右上角「复制提取提示词」，发给最了解你、最常用的 AI 生成个人背景档案后粘回这里，或直接导入 .md / .txt 文件。\n\n例：\n- 升学方式：统考考研（非保研）\n- 考证进度：CPA 备考中，已通过 0 科\n- 求职意愿：接受调剂与短期出差，暂不接受长期海外外派',14)
+ memArea.maxLength=6000
+ memArea.oninput=()=>{profile._memory=memArea.value;dirty=true;updateCount()}
+ file.onchange=async()=>{
+   const f=file.files?.[0];if(!f)return
+   if(f.size>500000){toast('文件过大（限 500 KB）');file.value='';return}
+   const text=(await f.text()).slice(0,6000)
+   memArea.value=text;profile._memory=text;dirty=true;updateCount()
+   toast('已导入「'+f.name+'」，点击右上角「保存资料」生效')
+   file.value=''
+ }
+ updateCount()
+ const guide=el('div','','mem-guide')
+ const p1=el('p'),p2=el('p')
+ p1.append(el('strong','强烈建议补充：','mem-em'),'网申常会出现结构化简历表覆盖不到的非标问题（如是否保研、考证进度、外派/调剂意愿、跨专业原因、职业规划等）。上传这份个人背景记忆后，AI 推导空缺字段与按岗定制写开放题时能直接找到真实依据，大幅提高自动填写命中率、减少手动补填。')
+ p2.append(el('strong','30 秒快速生成：','mem-sub'),'点右上角「复制提取提示词」，发给最了解你、最常用的 AI，把生成的个人档案粘回下方或导入 .md / .txt 文件，最后点右上角「保存资料」即可。')
+ guide.append(
+   p1,
+   p2,
+   el('small','不影响第一步本地毫秒秒填速度；仅在本机加密保存，调用 AI 前仍会自动遮蔽姓名、手机号、邮箱与证件号。')
+ )
+ box.append(
+   row(el('h2','个人背景记忆'),row(copyPrompt,importBtn)),
+   guide,
+   file,memArea,countEl
+ )
+ body.append(box)
+}
 function editGroup(){
  let g=groups[groupIndex]
  profile[g].forEach((r,i)=>{
@@ -46,7 +129,8 @@ function editGroup(){
  box.append(row(el('h2',g+(repeat.includes(g)?'  '+(i+1):'')),tools))
  for(const k of [...new Set([...forms[g],...Object.keys(r)])]){
     let big=desc.includes(k)||g==='个人陈述'||k==='主修课程'
-    let widget=big?area(r[k]||'','填写原始素材，不必提前润色',5):input(r[k]||'','填写'+k)
+    let hint=FIELD_HINTS[k]||(big?'填写原始素材，不必提前润色':'填写'+k)
+    let widget=big?area(r[k]||'',hint,5):input(r[k]||'',hint)
     widget.oninput=()=>{r[k]=widget.value.trim();dirty=true}
     let label=field(k,widget);if(big)label.className='wide'
     grid.append(label)
@@ -272,8 +356,45 @@ async function backup(){
   if(!parsed.profile||Object.keys(parsed).some(k=>!/^profile$|^universal$|^prefs$|^log[\w-]+$/.test(k))||!confirm('还原将覆盖当前个人资料、填写记忆及同名记录（保留当前 API Key），继续？'))return
   await rpc('restore',{data:parsed});location.reload()
  })
- b.append(row(exportPortable,exportLocal),el('div','','helper-note').appendChild(document.createTextNode('跨设备备份采用 AES-256 加密，换机可用；本机备份仅当前 Windows 账号可解密。')).parentNode,file,restoreBtn)
+ const copyDiag=btn('复制诊断报告',async()=>{
+  const prefs=await load('prefs')||{}
+  const rules=await load('universal')||{}
+  const mask=(k,v)=>{
+   const s=String(v||'')
+   if(!s)return ''
+   if(/姓名|联系人/.test(k))return '[姓名:'+s.length+'字]'
+   if(/手机|电话/.test(k))return '[手机:'+s.length+'位]'
+   if(/邮箱/.test(k))return '[邮箱]'
+   if(/身份证|证件号/.test(k))return '[证件:'+s.length+'位]'
+   if(/详细地址|微信号|QQ/.test(k))return '[已填:'+s.length+'字]'
+   return s.length>40?s.slice(0,36)+'…('+s.length+'字)':s
+  }
+  const summaryProfile={}
+  for(const g of groups){
+   const list=(profile[g]||[]).map(r=>Object.fromEntries(Object.entries(r).filter(([,v])=>v).map(([k,v])=>[k,mask(k,v)]))).filter(o=>Object.keys(o).length)
+   if(list.length)summaryProfile[g]=list
+  }
+  const report={
+   version:chrome.runtime.getManifest().version,
+   provider:prefs.provider||'Codex',
+   model:prefs.models?.[prefs.provider||'Codex']?.model||'默认',
+   profile:summaryProfile,
+   universalRules:rules
+  }
+  await navigator.clipboard.writeText(JSON.stringify(report,null,2))
+  toast('已复制诊断报告（自动隐藏姓名/手机/邮箱/证件号）')
+ })
+ const btnGrp=el('div','','btn-group')
+ btnGrp.append(exportPortable,exportLocal)
+ const restoreBar=el('div','','restore-bar')
+ restoreBar.append(file,restoreBtn)
+ b.append(btnGrp,el('small','跨设备备份采用 AES-256 加密，换机可用；本机备份仅当前 Windows 账号可解密。','sub-cap'),el('div','','sub-divider'),el('h3','从备份还原'),restoreBar)
  body.append(b)
+ const diagCard=el('section','','diag-card')
+ const diagInfo=el('div','','diag-info')
+ diagInfo.append(el('h2','排错与诊断'),el('p','遇到漏填、填错或提交 Issue 时，一键复制脱敏诊断报告（仅含字段结构与通用记忆，自动隐藏姓名、手机、邮箱与证件号）。'))
+ diagCard.append(diagInfo,copyDiag)
+ body.append(diagCard)
  let rules=await load('universal')||{},mem=el('section')
  mem.append(el('h2','通用填写记忆 · '+Object.keys(rules).length),el('p','所有网申共用。保存字段对应关系，填写时读取最新资料。'))
  for(let [key,v] of Object.entries(rules))mem.append(row(el('p',key.replace('|',' · ')+' → '+(v.val!=null?'记住答案「'+v.val+'」':v.g+' · '+v.k)),btn('删除',async()=>{await rpc('forget',{key});render()})))
@@ -288,7 +409,7 @@ async function render(){
  body.replaceChildren();actions.replaceChildren()
  if(active<2){
    actions.append(btn('导入简历',imports),btn('保存资料',persist,'primary'))
-   if(!active)summary();tabs();editGroup()
+   if(!active)summary();tabs();if(groupIndex===-1)editMemory();else editGroup()
  }else await [records,settings,backup][active-2]()
 }
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
