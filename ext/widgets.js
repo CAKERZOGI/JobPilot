@@ -147,9 +147,17 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   }
 
   function confirm(box) {
-    const sel = 'button,[role=button],.area-footer-button,.phoenix-button,.phoenix-button__wraper,.phoenix-button__wraper--primary,.ant-picker-ok button,.t-date-picker__footer button,[class*="confirm"],[class*="button"],[class*="btn"]'
-    const cands = all(sel, box).filter(n => available(n) && n.type !== 'submit' && /^(确定|确认|完成|选择|OK)$/.test(n.textContent.trim()))
-    const b = cands.find(n => !cands.some(c => c !== n && n.contains(c))) || cands[0]
+    const sel = 'button,[role=button],.area-footer-button,.phoenix-button,.phoenix-button__wraper,.phoenix-button__wraper--primary,.ant-picker-ok button,.t-date-picker__footer button,.ant-modal-footer button,.el-dialog__footer button,.t-dialog__footer button,[class*="confirm"],[class*="button"],[class*="btn"]'
+    const okRe = /^(确定|确认|完成|选择|选定|应用|保存|好的|OK|Confirm|Select|Done|Apply)$/i
+    const cancelRe = /^(取消|关闭|返回|重置|清空|Cancel|Close|Reset)$/i
+    const cands = all(sel, box).filter(n => available(n) && n.type !== 'submit' && okRe.test(n.textContent.trim()))
+    let b = cands.find(n => !cands.some(c => c !== n && n.contains(c))) || cands[0]
+    if (!b) {
+      const footer = box.querySelector('.ant-modal-footer,.el-dialog__footer,.t-dialog__footer,.area-footer-button')
+      if (footer) {
+        b = all('button,[role=button],[class*="primary"]', footer).find(n => available(n) && n.type !== 'submit' && !cancelRe.test(n.textContent.trim()) && n.matches('[class*="primary"],[class*="confirm"],[class*="ok"]'))
+      }
+    }
     if (b) {
       b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
       b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }))
@@ -161,8 +169,8 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     if (box && box.isConnected && vis(box)) {
       e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))
       if (vis(box)) {
-        const closeBtn = box.querySelector('.ant-modal-close,.ant-modal-close-x')
-        const cancel = all('button,[role=button]', box).find(b => available(b) && b.type !== 'submit' && b.textContent.trim() === '取消')
+        const closeBtn = box.querySelector('.ant-modal-close,.ant-modal-close-x,.el-dialog__headerbtn,.t-dialog__close')
+        const cancel = all('button,[role=button]', box).find(b => available(b) && b.type !== 'submit' && /^(取消|关闭|返回|Cancel|Close)$/i.test(b.textContent.trim()))
         if (cancel) cancel.click()
         else if (closeBtn && available(closeBtn)) closeBtn.click()
         else if (e.getAttribute('aria-expanded') === 'true') e.click()
@@ -370,10 +378,22 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
           if (!await wait(() => years().length && years().join() !== shown.join(), 400, valid)) return false
         }
       }
-      if (i === 1 && !all(sel, box).filter(available).length) {
-        // On rc-calendar/ant-calendar/phoenix-calendar DatePicker, clicking a year returns to date-panel; click month-select to open month-panel.
-        const monthBtn = box.querySelector('.ant-picker-month-btn,.ant-calendar-month-select,.phoenix-calendar-month-select')
-        if (monthBtn && available(monthBtn)) monthBtn.click()
+      if (i === 1) {
+        // Wait for either the month-panel to render directly OR the year-panel to close & expose month-select button
+        const monthSel = '.ant-picker-month-btn,.ant-calendar-month-select,.phoenix-calendar-month-select'
+        await wait(() => all(sel, box).filter(available).length > 0 || (!box.querySelector('.ant-calendar-year-panel,.ant-picker-year-panel,.phoenix-calendar-year-panel') && box.querySelector(monthSel) && available(box.querySelector(monthSel))), 450, valid)
+        if (!all(sel, box).filter(available).length) {
+          const monthBtn = box.querySelector(monthSel)
+          if (monthBtn && available(monthBtn)) {
+            monthBtn.click()
+            await wait(() => all(sel, box).filter(available).length > 0, 450, valid)
+          }
+        }
+      }
+      if (i === 2) {
+        // Wait for month-panel to close and day grid to become visible before picking day
+        await wait(() => !box.isConnected || !vis(box) || (!box.querySelector('.ant-calendar-month-panel,.ant-picker-month-panel,.phoenix-calendar-month-panel') && all(sel, box).filter(available).length > 0), 450, valid)
+        if (!box.isConnected || !vis(box)) return true
       }
       const cell = await wait(() => unique(all(sel, box).filter(available), t => {
         const str = norm(t).replace(/[年月日]$/, '')

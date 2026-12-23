@@ -993,20 +993,25 @@
       }
     }
     const hasInternPage = all('.tit-wrap,.tit,h1,h2,h3,h4,legend').some(h => /实习经历|实习经验/.test(h.textContent || ''))
+    const addVerbRe = /^(?:[+＋]\s*)?(?:继续)?(?:添加|新增|增加)/
+    const addDenyRe = /上传|附件|简历|照片|文件|图片|链接|作品|删除|移除|取消|清空|导入|复制|预览|提交|保存|登录|注册|搜索|标签|技能标签/
     const buttons = all('button,[role=button],a,span,div').filter(b => {
       if (b.querySelector('input,textarea,select,div')) return false
       const btnTxt = b.textContent.replace(/\s/g, '').replace(/[（(][^）)]*[）)]/g, '')
-      return /^(?:[+＋])?(添加|新增|增加)(?:一段|一条|新的?|个人|其他)?(?:实习经历|实习经验|实习|实践经历|项目经历|项目经验|项目|工作经历|工作经验|教育经历|教育背景|教育|校园经历|获奖信息|获奖经历|获奖|奖励情况|奖励|专业技能|计算机技能|技能证书|资格证书|证书|外语能力|语言能力|英语能力|外语|语言)$/.test(btnTxt)
+      return btnTxt.length >= 2 && btnTxt.length <= 18 && addVerbRe.test(btnTxt) && !addDenyRe.test(btnTxt)
     })
     for (const b of buttons) {
       const button = b.closest('button,[role=button],a') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const btnRaw = button.textContent.trim()
-      const g = group(btnRaw)
-      const container = button.closest('section,fieldset,.form-section,.form-cell,[class^="apply-block-"]') || button.parentElement
+      const container = button.closest('section,fieldset,.form-section,.form-cell,[class^="apply-block-"],.resume-module,.apply-module') || button.parentElement
+      const secHead = container?.querySelector('.tit-wrap,.tit,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+      const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
+      const g = matchGroup(btnRaw) || matchGroup(secHead)
+      if (!g || !repeat.includes(g)) continue
       const secHint = (container?.querySelector('.tit-wrap,.tit,small,p,.hint')?.textContent || '') + ' ' + btnRaw
       const pList = profileRows(g, secHint, hasInternPage)
-      if (/其他外语/.test(btnRaw) && !pList.some(x => x.r.语种 && !/英语/i.test(x.r.语种))) continue
+      if (/其他外语/.test(btnRaw + secHead) && !pList.some(x => x.r.语种 && !/英语/i.test(x.r.语种))) continue
       const total = pList.length
       const anchorKey = forms[g]?.[0]
       let savedCount = 0
