@@ -9,7 +9,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     '.common-unmodeled-layer', '.area-selector-container', '.el-cascader__dropdown',
     '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
-    '.autocomplete-suggestions'
+    '.autocomplete-suggestions', '.ant-modal-content', '.ant-popover-inner'
   ].filter(Boolean).join(',')
 
   const choices = [
@@ -18,7 +18,8 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     '[role=option]', '.t-select-option', '.t-cascader__item',
     '.phoenix-selectList__listItem', '.list-item-container',
     '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.area-item-name',
-    '.ant-cascader-menu-item', '.el-cascader-node', '.autocomplete-suggestion'
+    '.ant-cascader-menu-item', '.el-cascader-node', '.autocomplete-suggestion',
+    '.ant-modal-content li', '.ant-popover-inner li'
   ].filter(Boolean).join(',')
 
   const region = /^(籍贯|现居地|户籍地|生源地|期望城市|工作地点)$/
@@ -31,7 +32,8 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       (e.tagName === 'INPUT' && (
         e.readOnly ||
         e.matches('[role=combobox],[aria-haspopup=listbox],[aria-autocomplete=list]') ||
-        !!e.closest(hosts)
+        !!e.closest(hosts) ||
+        (/^请选择/.test(e.placeholder || '') && !!e.closest('.form-cell'))
       ))
     )
   }

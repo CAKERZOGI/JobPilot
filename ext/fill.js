@@ -172,8 +172,11 @@
       .sort((a, b) => (/正序|先后|从早|由早|升序|从高中|高中起|高中阶段开始/.test(title) ? 1 : -1) * (degreeRank(a.r.学历) - degreeRank(b.r.学历) || String(a.r.入学时间).localeCompare(String(b.r.入学时间))))
   }
 
-  function profileRows(g, title) {
-    const list = (profile[g] || []).map((r, i) => ({ r, i })).filter(({ r }) => Object.values(r).some(Boolean))
+  function profileRows(g, title, hasInternSection = false) {
+    let list = (profile[g] || []).map((r, i) => ({ r, i })).filter(({ r }) => Object.values(r).some(Boolean))
+    if (g === '工作经历' && !list.length && (/实践|实习/.test(title || '') || !hasInternSection)) {
+      list = (profile['实习经历'] || []).map((r, i) => ({ r, i })).filter(({ r }) => Object.values(r).some(Boolean))
+    }
     return g === groups[1] ? education(list, title) : list
   }
 
@@ -524,7 +527,7 @@
       }
 
       let title = sections.get(e), g = group(title), label = name(e, title)
-      if (hasIntern && g === '工作经历' && !profileRows(g, title).length && !e.required && !e.matches('[aria-required=true]') && !scanData.required.has(e) && !/[*＊]/.test(label) && !e.closest('.is-required,.required,.ant-form-item-required,.t-form__item--required')) continue
+      if (hasIntern && g === '工作经历' && !profileRows(g, title, hasIntern).length && !e.required && !e.matches('[aria-required=true]') && !scanData.required.has(e) && !/[*＊]/.test(label) && !e.closest('.is-required,.required,.ant-form-item-required,.t-form__item--required')) continue
       if (rich(e) && !desc.some(k => isMatch(label, k)) && !isMatch(label, '自我评价') && !/描述|职责|介绍|评价|动机|经历|为什么/.test(label)) continue
 
       if (e.type === 'radio') {
@@ -672,7 +675,7 @@
       }
 
       const formCell = e.closest('.form-cell')
-      const list = profileRows(g, title + ' ' + (root?.querySelector('small,p,.hint')?.textContent || '') + ' ' + (formCell?.querySelector('.tit-wrap,.tit,p')?.textContent || ''))
+      const list = profileRows(g, title + ' ' + (root?.querySelector('small,p,.hint')?.textContent || '') + ' ' + (formCell?.querySelector('.tit-wrap,.tit,p')?.textContent || ''), hasIntern)
       let row = override ? { r: profile[g][override.index], i: override.index } : list[n]
       if (!repeat.includes(g)) row = { r: profile[g]?.[0], i: 0 }
       if (repeat.includes(g) && root && !standalone) {
@@ -756,7 +759,7 @@
       const restTitle = block.length
         ? sections.get(block[0].e) + ' ' + (block[0].e.closest(area)?.querySelector('small,p,.hint')?.textContent || '') + ' ' + (block[0].e.closest('.form-cell')?.querySelector('.tit-wrap,.tit,p')?.textContent || '')
         : ''
-      const rest = profileRows(g, restTitle).filter(x => !used.has(x.i))
+      const rest = profileRows(g, restTitle, hasIntern).filter(x => !used.has(x.i))
       for (const f of block) {
         if (!order.has(f.n)) order.set(f.n, rest.shift())
         f.row = order.get(f.n)
@@ -986,17 +989,21 @@
         hit.click()
       }
     }
-    const buttons = all('button,[role=button],a,span,div').filter(b =>
-      !b.querySelector('input,textarea,select,div') &&
-      /^(?:[+＋])?(添加|新增|增加)(?:一段|一条|新的?|个人)?(?:实习经历|实习经验|实习|项目经历|项目经验|项目|工作经历|工作经验|教育经历|教育背景|教育|校园经历|获奖信息|获奖经历|获奖|奖励|专业技能|计算机技能|技能证书|资格证书|证书|外语能力|语言能力|外语|语言)$/.test(b.textContent.replace(/\s/g, ''))
-    )
+    const hasInternPage = all('.tit-wrap,.tit,h1,h2,h3,h4,legend').some(h => /实习经历|实习经验/.test(h.textContent || ''))
+    const buttons = all('button,[role=button],a,span,div').filter(b => {
+      if (b.querySelector('input,textarea,select,div')) return false
+      const btnTxt = b.textContent.replace(/\s/g, '').replace(/[（(][^）)]*[）)]/g, '')
+      return /^(?:[+＋])?(添加|新增|增加)(?:一段|一条|新的?|个人|其他)?(?:实习经历|实习经验|实习|实践经历|项目经历|项目经验|项目|工作经历|工作经验|教育经历|教育背景|教育|校园经历|获奖信息|获奖经历|获奖|奖励情况|奖励|专业技能|计算机技能|技能证书|资格证书|证书|外语能力|语言能力|英语能力|外语|语言)$/.test(btnTxt)
+    })
     for (const b of buttons) {
       const button = b.closest('button,[role=button],a') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
-      const g = group(button.textContent.trim())
+      const btnRaw = button.textContent.trim()
+      const g = group(btnRaw)
       const container = button.closest('section,fieldset,.form-section,.form-cell,[class^="apply-block-"]') || button.parentElement
-      const secHint = (container?.querySelector('.tit-wrap,.tit,small,p,.hint')?.textContent || '')
-      const pList = profileRows(g, secHint)
+      const secHint = (container?.querySelector('.tit-wrap,.tit,small,p,.hint')?.textContent || '') + ' ' + btnRaw
+      const pList = profileRows(g, secHint, hasInternPage)
+      if (/其他外语/.test(btnRaw) && !pList.some(x => x.r.语种 && !/英语/i.test(x.r.语种))) continue
       const total = pList.length
       const anchorKey = forms[g]?.[0]
       let savedCount = 0
