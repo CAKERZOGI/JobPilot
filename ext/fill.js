@@ -1245,7 +1245,7 @@
   }
 
   // ---- JD Tailoring Queue (Phase 3) ----
-  let customizing = false, inFlight = false, draftTimer
+  let customizing = false, inFlight = false, draftTimer, draftWatchdog
   const dispatched = new Set()
   const binding = f => JSON.stringify([f.id, f.ref])
 
@@ -1270,8 +1270,18 @@
       targets.forEach(f => dispatched.add(binding(f)))
       if (matchNote.startsWith('本页没有')) matchNote = ''
       inFlight = true
+      clearTimeout(draftWatchdog)
+      draftWatchdog = setTimeout(() => {
+        if (v === version && inFlight) {
+          busy = false; inFlight = false
+          error = 'AI 定制响应超时，请点「按当前 JD 开始填写」重试，或切换更快的模型'
+          logEvent('AI 定制超时，已自动停止等待', 'warn')
+          report()
+        }
+      }, 145000)
       logEvent('正在调用 AI 定制 ' + targets.length + ' 项经历/开放题…', 'run')
       call({ op: 'generate', version: v, jd, fields: targets }).catch(() => {
+        clearTimeout(draftWatchdog)
         if (v === version) { busy = false; inFlight = false; error = '生成中断'; logEvent('AI 定制生成中断', 'warn'); report() }
       })
     }, 650)
@@ -1280,6 +1290,7 @@
   function generate(text) {
     if (!text.trim()) throw Error('请粘贴岗位要求')
     clearTimeout(draftTimer)
+    clearTimeout(draftWatchdog)
     draftTimer = null
     dispatched.clear()
     inFlight = false
@@ -1299,6 +1310,7 @@
 
   function reset() {
     clearTimeout(draftTimer)
+    clearTimeout(draftWatchdog)
     draftTimer = null
     dispatched.clear()
     customizing = false
@@ -1381,6 +1393,7 @@
         generate(m.jd)
         break
       case 'draft':
+        clearTimeout(draftWatchdog)
         inFlight = false
         busy = false
         for (const x of m.items) {
@@ -1394,6 +1407,7 @@
         run()
         break
       case 'error':
+        clearTimeout(draftWatchdog)
         busy = false
         inFlight = false
         error = m.error

@@ -34,6 +34,21 @@ function draw(x){
  const titleEl=el('div',x.title||x.url,'page-title')
  titleEl.title=x.title||x.url
  target.replaceChildren(titleEl,el('div',pillText,pillCls))
+ const pendingDrafts=(x.items||[]).filter(it=>it.status==='待确认'||it.status==='尚未写入').length
+ const reqAtt=(x.attachments||[]).filter(a=>a.required).length
+ const nextStep=x.error?{t:'卡点排查',d:'请检查「管理中心 → 模型设置」登录状态或网络，排查后直接重试。',cls:'warn'}
+  :x.paused?{t:'已暂停',d:'点击上方「继续」恢复填写，或手动改完网页后直接提交。',cls:''}
+  :!x.active?{t:'怎么开始（二选一，无需重复点）',d:'只填基础资料点「一键填写」；需按岗位定制经历/开放题，直接在下方贴 JD 点「按当前 JD 开始填写」（会自动先填完基础资料）。',cls:''}
+  :x.picking?{t:'第 1 步 · 正在填写',d:'正在自动操作下拉框与日期控件，请稍候（暂时别手动点击网页，以免打断）。',cls:'run'}
+  :x.identifying?{t:'第 2 步 · AI 识别冷门字段',d:'基础资料已秒填，AI 正在分析剩余未识别字段（通常 5–20 秒，耗时取决于所选模型）。',cls:'run'}
+  :x.busy?{t:'第 3 步 · AI 按岗定制文案',d:'基础资料已就绪，AI 正在生成经历/开放题定制文案（通常 10–30 秒；若超时会自动提示重试）。',cls:'run'}
+  :pendingDrafts?{t:'下一步 · 核对开放题草稿',d:'AI 已生成 '+pendingDrafts+' 份草稿，请看下方「按岗定制」卡片，满意点「采纳并填入」，不满意可点「对话修改」。',cls:'run'}
+  :needs.length?{t:'卡点 · 还有 '+needs.length+' 项必填未填',d:'无需重点「一键填写」。点下方「定位」手填一次（插件会自动学会），或点「指定」绑定资料库字段。',cls:'warn'}
+  :reqAtt?{t:'下一步 · 手动上传必填附件',d:'文字项已全部就绪！点下方「待上传附件 → 定位」选文件上传，核对后直接点网页「提交」。',cls:'good'}
+  :{t:'✓ 全部就绪',d:'无需再点「一键填写」。核对网页信息无误后，直接点网页「提交」按钮即可（将自动归档投递记录）。',cls:'good'}
+ const guideEl=el('div','','step-guide '+(nextStep.cls||''))
+ guideEl.append(el('b',nextStep.t),el('span',nextStep.d))
+ target.append(guideEl)
  if(x.active){
    const stats=el('div','','stats')
    const mk=(num,lab,cls)=>{const s=el('div','','stat '+(cls||''));s.append(el('b',String(num)),el('span',lab));return s}

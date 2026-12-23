@@ -73,7 +73,17 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   )
 
   function options(box) {
-    return all(choices, box).filter(o => available(o) && !o.querySelector(choices))
+    const list = all(choices, box).filter(o => available(o) && !o.querySelector(choices))
+    if (list.length) return list
+    if (box.matches('.ant-modal-content,.ant-popover-inner')) {
+      return all('li,a,[class*="item"],[class*="option"],[class*="row"],span,div', box).filter(o => {
+        if (!available(o) || o.closest('.ant-modal-header,.ant-modal-footer,button,[role=button]')) return false
+        if (o.querySelector('input,button,li,[class*="item"],[class*="option"]')) return false
+        const t = o.textContent.trim()
+        return t.length >= 2 && t.length <= 40 && !Array.from(o.children).some(c => c.textContent.trim() === t)
+      })
+    }
+    return list
   }
 
   function unique(list, match) {
@@ -151,8 +161,10 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     if (box && box.isConnected && vis(box)) {
       e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))
       if (vis(box)) {
+        const closeBtn = box.querySelector('.ant-modal-close,.ant-modal-close-x')
         const cancel = all('button,[role=button]', box).find(b => available(b) && b.type !== 'submit' && b.textContent.trim() === '取消')
         if (cancel) cancel.click()
+        else if (closeBtn && available(closeBtn)) closeBtn.click()
         else if (e.getAttribute('aria-expanded') === 'true') e.click()
       }
     }
