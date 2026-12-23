@@ -148,7 +148,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
 
   function confirm(box) {
     const sel = 'button,[role=button],.area-footer-button,.phoenix-button,.phoenix-button__wraper,.phoenix-button__wraper--primary,.ant-picker-ok button,.t-date-picker__footer button,[class*="confirm"],[class*="button"],[class*="btn"]'
-    const cands = all(sel, box).filter(n => available(n) && n.type !== 'submit' && /^(确定|确认|完成|OK)$/.test(n.textContent.trim()))
+    const cands = all(sel, box).filter(n => available(n) && n.type !== 'submit' && /^(确定|确认|完成|选择|OK)$/.test(n.textContent.trim()))
     const b = cands.find(n => !cands.some(c => c !== n && n.contains(c))) || cands[0]
     if (b) {
       b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
@@ -612,6 +612,23 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
                 const rawVal = /^(考试名称|外语等级)$/.test(f.k) ? String(f.val).replace(/[（(][^）)]*[）)]/g, '').trim() : String(f.val)
                 const queryVal = f.part && (f.part.unit === '月' || f.part.unit === '日') ? String(Number(f.val)) : (isArea ? path[0] : rawVal)
                 set(search, queryVal, true)
+                search.dispatchEvent(new KeyboardEvent('keyup', { key: 'Unidentified', bubbles: true }))
+              }
+              // Hotjob school/city modal: if search box alone didn't filter the list, click matching province tab (e.g. 天津/宁夏)
+              if (menu && menu.matches('.ant-modal-content') && !locate()) {
+                await new Promise(r => setTimeout(r, 320))
+                if (valid() && !locate()) {
+                  const provNames = ['北京','天津','河北','山西','内蒙古','辽宁','吉林','黑龙江','上海','江苏','浙江','安徽','福建','江西','山东','河南','湖北','湖南','广东','广西','海南','重庆','四川','贵州','云南','西藏','陕西','甘肃','青海','宁夏','新疆','中国台湾','中国香港','中国澳门','海外']
+                  const hitProv = provNames.find(p => String(f.val).includes(p))
+                  if (hitProv) {
+                    const tabEl = all('li,span,div,a,button', menu).find(el => available(el) && !el.children.length && el.textContent.trim() === hitProv)
+                    if (tabEl) {
+                      tabEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+                      tabEl.click()
+                      await new Promise(r => setTimeout(r, 350))
+                    }
+                  }
+                }
               }
             }
           }

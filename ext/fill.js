@@ -209,6 +209,9 @@
       if (exact.length === 1) return exact[0].value
       return opts.length === 1 ? opts[0].value : null
     }
+    if (e.tagName === 'INPUT' && /[\r\n]/.test(s)) {
+      return s.replace(/([。；;！!？?])\s*[\r\n]+\s*/g, '$1 ').replace(/\s*[\r\n]+\s*/g, '；')
+    }
     return s
   }
 
