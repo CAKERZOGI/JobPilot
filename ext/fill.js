@@ -33,7 +33,8 @@
   let uid = crypto.randomUUID()
   let profile, active = false, paused = false, version = 0, busy = false
   let jd = '', question = '', error = '', items = [], ms = 0, first = null, start = 0
-  let timer, scope, url = location.href, additions = new WeakMap()
+  const pageUrl = () => location.origin + location.pathname + location.search + (location.hash.startsWith('#/') ? location.hash : '')
+  let timer, scope, url = pageUrl(), additions = new WeakMap()
 
   const touched = new WeakSet()
   const locked = new Set()
@@ -393,7 +394,7 @@
     report()
     try {
       const res = await call({ op: 'infer', labels })
-      if (v !== version || url !== location.href || paused) return
+      if (v !== version || url !== pageUrl() || paused) return
       const matches = Array.isArray(res) ? res : (Array.isArray(res?.matches) ? res.matches : [])
       const answers = Array.isArray(res?.answers) ? res.answers : []
       for (const { i, g, k } of matches) {
@@ -879,7 +880,7 @@
 
   const { choose, picker, pendingPickers } = jobPilotWidgets({
     all, vis, compact, set,
-    live: f => active && !paused && f.uid === uid && location.href === url && f.e.isConnected && !touched.has(f.e) && !locked.has(f.id) && rows.some(r => r.id === f.id && r.e === f.e),
+    live: f => active && !paused && f.uid === uid && pageUrl() === url && f.e.isConnected && !touched.has(f.e) && !locked.has(f.id) && rows.some(r => r.id === f.id && r.e === f.e),
     finish(f, current, written) {
       if (first === null) first = Math.round(performance.now() - start)
       attempts.set(f.id, { e: f.e, want: current(), label: f.label, current, written })
@@ -1128,7 +1129,7 @@
   let last = ''
   const savedRoots = new WeakSet()
   function saveSections() {
-    if (!active || paused || busy || identifying || rows.some(f => pendingPickers.has(f.e)) || location.href !== url) return
+    if (!active || paused || busy || identifying || rows.some(f => pendingPickers.has(f.e)) || pageUrl() !== url) return
     verify()
     for (const b of all('button[type=button]')) {
       const root = b.closest('fieldset,section')
@@ -1164,7 +1165,7 @@
     clearTimeout(saveTimer)
     clearTimeout(checkTimer)
     saveTimer = setTimeout(saveSections, 650)
-    checkTimer = setTimeout(() => { if (active && !paused && url === location.href) { verify(); report(); autoArchive('待提交') } }, 1650)
+    checkTimer = setTimeout(() => { if (active && !paused && url === pageUrl()) { verify(); report(); autoArchive('待提交') } }, 1650)
   }
 
   function report() {
@@ -1214,7 +1215,7 @@
   }
 
   function run() {
-    if (!active || paused || location.href !== url) return
+    if (!active || paused || pageUrl() !== url) return
     const sets = inspect()
     const visibleIds = new Set(rows.map(f => f.id))
     for (const id of attempts.keys()) if (!visibleIds.has(id)) attempts.delete(id)
@@ -1269,7 +1270,7 @@
     const v = version
     draftTimer = setTimeout(() => {
       draftTimer = null
-      if (v !== version || !active || paused || location.href !== url) {
+      if (v !== version || !active || paused || pageUrl() !== url) {
         if (v === version) { busy = false; report() }
         return
       }
@@ -1397,7 +1398,7 @@
           profile = await call({ op: 'profile', manual: true, scope })
           run()
         }
-        if (location.href !== url || (m.uid && m.uid !== uid)) return
+        if (pageUrl() !== url || (m.uid && m.uid !== uid)) return
         generate(m.jd)
         break
       case 'draft':
@@ -1530,7 +1531,7 @@
     learnDebounce = setTimeout(passiveLearn, 1200)
   }
   function passiveLearn() {
-    if (!active || paused || !profile || location.href !== url) return
+    if (!active || paused || !profile || pageUrl() !== url) return
     for (const f of rows) {
       if (!f.rule || !f.e.isConnected || f.e === document.activeElement) continue
       const a = attempts.get(f.id)
@@ -1694,10 +1695,10 @@
 
   let scanTimer
   new MutationObserver(records => {
-    if (location.href !== url) {
+    if (pageUrl() !== url) {
       reset()
       uid = crypto.randomUUID()
-      url = location.href
+      url = pageUrl()
       jd = ''
       mount.remove()
     }
