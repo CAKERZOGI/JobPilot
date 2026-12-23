@@ -52,12 +52,20 @@ chrome.storage.onChanged.addListener((c,area)=>{
   chrome.tabs.query({}).then(ts=>ts.forEach(tab=>{if(tab.id)chrome.tabs.sendMessage(tab.id,{op:'theme',theme}).catch(()=>{})})).catch(()=>{})
  }
 })
-const ai=async (text,check=false)=>{
- const {provider='Codex',models={}}=await get('prefs')||{}
- let ans=await host({op:'generate',text,provider,...models[provider],check})
- if(check)return provider+' · 请求成功'
- ans=ans.replace(/<think>[\s\S]*?<\/think>/g,'')
- try{return JSON.parse(ans.slice(ans.indexOf('{'),ans.lastIndexOf('}')+1))}catch{throw Error('返回格式异常，未写入网页')}
+let aiQueue=Promise.resolve()
+const ai=(text,check=false)=>{
+ const run=aiQueue.then(async()=>{
+   const {provider='Codex',models={}}=await get('prefs')||{}
+   const keep=setInterval(()=>chrome.runtime.getPlatformInfo(()=>{}),20000)
+   try{
+     let ans=await host({op:'generate',text,provider,...models[provider],check})
+     if(check)return provider+' · 请求成功'
+     ans=ans.replace(/<think>[\s\S]*?<\/think>/g,'')
+     try{return JSON.parse(ans.slice(ans.indexOf('{'),ans.lastIndexOf('}')+1))}catch{throw Error('返回格式异常，未写入网页')}
+   }finally{clearInterval(keep)}
+ })
+ aiQueue=run.catch(()=>{})
+ return run
 }
 function redact(t,p){
  for(const row of [...(p.基本资料||[]),...(p.家庭成员||[])])for(const v of Object.values(row))if(v&&String(v).length>1)t=t.split(String(v)).join('××')

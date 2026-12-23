@@ -1286,7 +1286,7 @@
           logEvent('AI 定制超时，已自动停止等待', 'warn')
           report()
         }
-      }, 145000)
+      }, 110000)
       logEvent('正在调用 AI 定制 ' + targets.length + ' 项经历/开放题…', 'run')
       call({ op: 'generate', version: v, jd, fields: targets }).catch(() => {
         clearTimeout(draftWatchdog)
@@ -1419,6 +1419,8 @@
         busy = false
         inFlight = false
         error = m.error
+        logEvent('AI 定制失败：' + m.error, 'warn')
+        report()
         queueDrafts()
         break
       case 'apply': {
@@ -1432,17 +1434,7 @@
       }
       case 'locate': {
         const f = rows.find(r => r.id === m.id)
-        if (ev.type === 'change' && ev.target.type === 'radio' && ev.target.checked && active && profile) {
-      const w = ev.target.closest(jpPlatform.wrappers + ',[role=radiogroup],fieldset')
-      const rLab = (w?.querySelector(jpPlatform.labelSelectors + ',legend')?.textContent || '').trim().replace(/([*＊])?[?？]+$/, '$1')
-      const rVal = choice(ev.target)?.trim()
-      const rCtx = group(section(ev.target))
-      const rRule = rLab ? memoryKey(rCtx, rLab) : ''
-      if (rRule && rVal && rVal.length <= 40 && !sensitiveLabel.test(rLab) && !['家庭成员', '个人陈述'].includes(rCtx)) {
-        if (profile._rules?.[rRule]?.val !== rVal) recordLearned(rRule, { val: rVal }, rLab)
-      }
-    }
-    if (f) {
+        if (f) {
           f.e.scrollIntoView({ block: 'center' })
           f.e.focus()
           f.e.animate([{ outline: '3px solid #ff9800' }, { outline: '3px solid transparent' }], 2000)
