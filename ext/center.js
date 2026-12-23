@@ -270,19 +270,28 @@ async function settings(){
  provider.onchange=change;change()
  body.append(box)
  let pBox=el('section')
- const pArea=area(prefs.customPrompt||DEFAULT_TAILOR_PROMPT,'输入自定义按岗定制提示词…',7)
+ const pArea=area(prefs.customPrompt||DEFAULT_TAILOR_PROMPT,'输入自定义经历定制提示词…',7)
  pArea.oninput=()=>{const v=pArea.value.trim();prefs.customPrompt=(!v||v===DEFAULT_TAILOR_PROMPT)?'':v}
  pBox.append(
-   row(el('h2','按岗定制提示词'),btn('恢复默认',()=>{pArea.value=DEFAULT_TAILOR_PROMPT;prefs.customPrompt='';toast('已恢复默认提示词，点击右上角「保存设置」生效')},'ghost')),
-   el('p','控制「按岗定制」与「对话修改」时的写法、重点与排版格式。系统会自动保留隐私脱敏与 JSON 输出约束，点击右上角「保存设置」生效。'),
+   row(el('h2','经历定制提示词'),btn('恢复默认',()=>{pArea.value=DEFAULT_TAILOR_PROMPT;prefs.customPrompt='';toast('已恢复默认经历提示词，点击右上角「保存设置」生效')},'ghost')),
+   el('p','控制「工作 / 实习 / 项目 / 校园经历」按岗定制与对话修改时的写法与格式（默认四字真言、简洁高信息量），点击右上角「保存设置」生效。'),
    pArea
  )
  body.append(pBox)
+ let oBox=el('section')
+ const oArea=area(prefs.openPrompt||DEFAULT_OPEN_PROMPT,'输入自定义开放题提示词…',6)
+ oArea.oninput=()=>{const v=oArea.value.trim();prefs.openPrompt=(!v||v===DEFAULT_OPEN_PROMPT)?'':v}
+ oBox.append(
+   row(el('h2','开放题提示词'),btn('恢复默认',()=>{oArea.value=DEFAULT_OPEN_PROMPT;prefs.openPrompt='';toast('已恢复默认开放题提示词，点击右上角「保存设置」生效')},'ghost')),
+   el('p','控制「自我评价 / 职业规划 / 求职动机 / 个人优势」等开放性问题的写法与风格（默认同样采用四字真言、简洁高信息量，可自由改为段落等风格），点击右上角「保存设置」生效。'),
+   oArea
+ )
+ body.append(oBox)
  const store=async test=>{
    const service=provider.value
    const cfg=prefs.models[service]||{}
    const model=(cfg.model||'默认模型')+(cfg.effort?' · '+cfg.effort:'')
-   box.inert=true;pBox.inert=true;provider.disabled=true;actions.inert=true
+   box.inert=true;pBox.inert=true;oBox.inert=true;provider.disabled=true;actions.inert=true
    status.className='status-pill st-run'
    status.textContent=test?'正在保存并测试 '+service+' 连接…':'正在保存设置…'
    try{
@@ -302,7 +311,7 @@ async function settings(){
      status.textContent='✕ '+(test?'测试失败：':'保存失败：')+e.message
      toast((test?'测试失败：':'保存失败：')+e.message)
    }
-   finally{provider.disabled=false;box.inert=false;pBox.inert=false;actions.inert=false}
+   finally{provider.disabled=false;box.inert=false;pBox.inert=false;oBox.inert=false;actions.inert=false}
  }
  actions.append(btn('保存设置',()=>store(false)),btn('保存并测试',()=>store(true),'primary'))
 }
