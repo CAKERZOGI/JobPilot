@@ -33,7 +33,7 @@
   let uid = crypto.randomUUID()
   let profile, active = false, paused = false, version = 0, busy = false
   let jd = '', question = '', error = '', items = [], ms = 0, first = null, start = 0
-  const pageUrl = () => location.origin + location.pathname + location.search + (location.hash.startsWith('#/') ? location.hash : '')
+  const pageUrl = () => location.origin + location.pathname + (location.hash.startsWith('#/') ? location.hash.split('?')[0] : '')
   let timer, scope, url = pageUrl(), additions = new WeakMap()
 
   const touched = new WeakSet()
