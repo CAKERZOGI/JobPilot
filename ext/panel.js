@@ -18,7 +18,7 @@ async function update(){
 function draw(x){
  if(!x)return
  cur=x
- if(!jdChanged&&document.activeElement!==$('jd'))$('jd').value=x.jd
+ if(!jdChanged&&document.activeElement!==$('jd')){$('jd').value=x.jd;syncGenerateBtn()}
  const needs=x.list.filter(f=>f.required),other=x.list.filter(f=>!f.required)
  let target=$('current')
  const running=x.active&&!x.paused&&(x.busy||x.identifying||x.picking)
