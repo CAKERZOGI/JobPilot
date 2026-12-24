@@ -58,14 +58,14 @@ const jpPlatform = (() => {
     return ''
   }
 
-  const record = 'article,.experience-item,.resume-item,[data-record],.form_part_container,.resume-entry,.repeat-item'
+  const record = 'article,.experience-item,.resume-item,[data-record],.form_part_container,.resume-entry,.repeat-item,.table-item-wrapper'
   const wrappers = [
     '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item',
     '.form-item', '.formItem', '.field', '.form-group', '.apply-item',
     '.field-item', '.form-cell-inner', '.form-row', 'dl', '[class^="apply-field-"]'
   ].join(',')
 
-  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,label,.label,.form-label,dt,[class*=field-label]'
+  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,.table-item-label,label,.label,.form-label,dt,[class*=field-label]'
   const tree = jpSelectors.FEISHU_SELECTORS_CONFIG
 
   function scan(ctrl, vis) {
@@ -93,7 +93,7 @@ const jpPlatform = (() => {
       panels,
       '[role=listbox]', '.common-unmodeled-layer', '.el-picker-panel',
       '.ant-picker-dropdown', '.rocket-select-dropdown', '.area-selector-container',
-      '.el-cascader__dropdown', '.ant-cascader-dropdown',
+      '.el-cascader__dropdown', '.ant-cascader-dropdown', '.el-popper',
       '.phoenix-calendar', '.phoenix-calendar-picker-container',
       '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
       '[role=menu]', 'nav'

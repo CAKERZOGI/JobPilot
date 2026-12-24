@@ -61,14 +61,14 @@
 
   const rich = e => e.isContentEditable
   const generic = t => !t || /^[-—\s]*(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—])([.。…\-—\s]*)$/.test(t.trim()) || /^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(t.trim())
-  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|自我描述|自我评价|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
+  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|实习\/工作经历|工作\/实习经历|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|家庭成员情况|自我描述|自我评价|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
 
   // Map controls to section headings in document order.
   function experienceSections(controls) {
     const map = new WeakMap(), pool = new Set(controls)
     let title = ''
-    const headingSelector = labelSel + ',.title,[class*=Title],[class*=title],strong,b'
-    const standard = /^(?:实习经历|实习经验|工作经历|项目经历|项目经验|教育经历|教育背景|获奖信息|获奖经历|校园经历|家庭成员|语言能力|外语能力|技能证书|个人证书|资格证书|自我评价|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
+    const headingSelector = labelSel + ',.title,.table-title,[class*=Title],[class*=title],strong,b'
+    const standard = /^(?:实习经历|实习经验|实习\/工作经历|工作\/实习经历|工作经历|项目经历|项目经验|教育经历|教育背景|获奖信息|获奖经历|校园经历|家庭成员|家庭成员情况|语言能力|外语能力|技能证书|个人证书|资格证书|自我评价|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
     for (const e of all(headingSelector + ',' + ctrl)) {
       if (pool.has(e)) {
         if (title) map.set(e, title)
@@ -77,6 +77,7 @@
       if (e.closest('nav,aside,a,[role=navigation],[class*="anchor"],[class*="sidebar"],[class*="toc"],.t-popup,.t-dialog__ctx') || !e.matches(headingSelector)) continue
       const text = e.textContent
         .replace(/\s|[*＊]/g, '')
+        .replace(/[（(][^）)]*[）)]/g, '')
         .replace(/无(实习经历|项目经历|获奖信息).*$/, '')
         .replace(/[+＋]?(新增|添加|编辑|删除).*$/, '')
       if (standard.test(text) && vis(e)) title = text
@@ -525,7 +526,7 @@
 
       // Skip phone country-code dropdown (+86) when a sibling phone input exists in the same form item
       const dispVal = (e.value || jpPlatform.value(e.closest(jpPlatform.hosts)) || '').trim()
-      if (e.tagName === 'INPUT' && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"]'))) {
+      if (e.tagName === 'INPUT' && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"],.el-input-group__prepend'))) {
         const w = e.closest(jpPlatform.wrappers)
         if (w && all('input:not([type=hidden])', w).filter(vis).length > 1) continue
       }
@@ -1005,8 +1006,8 @@
       const button = b.closest('button,[role=button],a') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const btnRaw = button.textContent.trim()
-      const container = button.closest('section,fieldset,.form-section,.form-cell,[class^="apply-block-"],.resume-module,.apply-module') || button.parentElement
-      const secHead = container?.querySelector('.tit-wrap,.tit,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module') || button.parentElement
+      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
       const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
       const g = matchGroup(btnRaw) || matchGroup(secHead)
       if (!g || !repeat.includes(g)) continue

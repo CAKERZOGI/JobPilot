@@ -5,7 +5,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   const panels = [
     jpPlatform.panels,
     '[role=listbox]', '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
-    '.t-cascader__panel', '.el-select-dropdown', '.ant-select-dropdown', '.rocket-select-dropdown',
+    '.t-cascader__panel', '.el-select-dropdown', '.el-select__popper', '.el-picker__popper', '.ant-select-dropdown', '.rocket-select-dropdown',
     '.common-unmodeled-layer', '.area-selector-container', '.el-cascader__dropdown',
     '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
@@ -572,11 +572,12 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       menu = panel()
       const dates = !f.part && /日期|时间|年月/.test(f.k || f.label || '')
       const isArea = region.test(f.k)
-      if (!menu) menu = await wait(panel, 280, valid)
-      if (!menu && host && host !== e && valid()) {
+      if (!menu) menu = await wait(panel, 420, valid)
+      const elOpening = host?.matches?.('.el-select') && !!host.querySelector('.is-focus,.is-reverse')
+      if (!menu && !elOpening && host && host !== e && valid()) {
         host.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
         host.click()
-        menu = panel() || await wait(panel, 350, valid)
+        menu = panel() || await wait(panel, 420, valid)
       }
       if (!valid()) return
 
