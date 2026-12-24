@@ -1268,6 +1268,8 @@
     if (draftTimer) return
     busy = true
     const v = version
+    // Wait briefly so auto-clicked "+ 添加" experience blocks finish mounting and batch into ONE AI call
+    const delay = dispatched.size ? 650 : 1500
     draftTimer = setTimeout(() => {
       draftTimer = null
       if (v !== version || !active || paused || pageUrl() !== url) {
@@ -1287,13 +1289,14 @@
           logEvent('AI 定制超时，已自动停止等待', 'warn')
           report()
         }
-      }, 110000)
+      }, 120000)
       logEvent('正在调用 AI 定制 ' + targets.length + ' 项经历/开放题…', 'run')
+      report()
       call({ op: 'generate', version: v, jd, fields: targets }).catch(() => {
         clearTimeout(draftWatchdog)
         if (v === version) { busy = false; inFlight = false; error = '生成中断'; logEvent('AI 定制生成中断', 'warn'); report() }
       })
-    }, 650)
+    }, delay)
   }
 
   function generate(text) {
@@ -1312,8 +1315,9 @@
     error = ''
     identifying = false
     matchNote = ''
-    startMatching()
+    // Run JD tailoring FIRST (do not block behind infer() on optional unknown fields)
     queueDrafts()
+    if (!busy) startMatching()
     report()
   }
 
@@ -1414,6 +1418,7 @@
         question = m.question || question
         logEvent('AI 定制完成，返回 ' + m.items.length + ' 项文案', 'good')
         run()
+        if (!busy && !inFlight) startMatching()
         break
       case 'error':
         clearTimeout(draftWatchdog)
