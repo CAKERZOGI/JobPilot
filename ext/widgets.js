@@ -304,9 +304,9 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
         calInp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
         return true
       }
-      // Generic Chinese year-month calendar panel (e.g. Moka sd-DatePicker: << 1990年 >> + 一月..十二月)
+      // Generic Chinese year-month calendar panel (e.g. Moka sd-DatePicker: << 1990年 >> + 一月..十二月, or Feishu: 2026年 v < > + 01月..12月)
       const cnMonths = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
-      const monthRe = /^(?:[1-9]|1[0-2]|一|二|三|四|五|六|七|八|九|十|十一|十二)月$/
+      const monthRe = /^(?:0?[1-9]|1[0-2]|一|二|三|四|五|六|七|八|九|十|十一|十二)月$/
       const findMonthCells = () => all('td,div,span,li,button,a', box).filter(el => {
         if (!available(el)) return false
         const t = el.textContent.replace(/\s+/g, '')
@@ -329,14 +329,16 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
           for (let up = 0; up < 3 && header && box.contains(header); up++, header = header.parentElement) {
             const btns = all('button,a,[role=button],span,i,div,svg', header).filter(el => {
               if (!available(el) || el === yearEl || el.contains(yearEl) || yearEl.contains(el)) return false
+              if (all('button,a,[role=button],svg', el).length > 1) return false
               const r = el.getBoundingClientRect()
               if (r.width < 6 || r.height < 6 || r.width > 64 || r.height > 64) return false
               return Math.abs((r.top + r.bottom) / 2 - (yrRect.top + yrRect.bottom) / 2) < 28
             })
             const outer = btns.filter(b => !btns.some(p => p !== b && p.contains(b)))
             const lefts = outer.filter(b => b.getBoundingClientRect().right <= yrRect.left + 8).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
-            const rights = outer.filter(b => b.getBoundingClientRect().left >= yrRect.right - 8).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)
-            if (lefts.length && rights.length) { prevBtn = lefts[0]; nextBtn = rights[0]; break }
+            const rights = outer.filter(b => b.getBoundingClientRect().left >= yrRect.right - 8).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+            if (lefts.length && rights.length) { prevBtn = lefts[0]; nextBtn = rights[rights.length - 1]; break }
+            if (rights.length >= 2) { prevBtn = rights[rights.length - 2]; nextBtn = rights[rights.length - 1]; break }
           }
           const btn = targetYear < curYear ? prevBtn : nextBtn
           if (!btn) return false
