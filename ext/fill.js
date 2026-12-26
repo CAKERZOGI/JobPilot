@@ -1230,31 +1230,8 @@
       : (active && !paused && !data.list.length) ? 'done'
       : (active && !paused && data.list.length) ? 'warn'
       : ''
-    badge.title = 'JobPilot · ' + statusText
+    badge.title = 'JobPilot · 点击打开侧边栏（' + statusText + '）· 可上下拖动'
     badge.className = 'fab' + (stateCls ? ' ' + stateCls : '')
-    barStatusTxt.textContent = statusText
-    barStatus.className = 'status' + (stateCls ? ' ' + stateCls : '')
-    if (running) {
-      barGo.dataset.act = 'pause'
-      barGo.className = 'go running'
-      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><rect x="3" y="2.5" width="3.5" height="11" rx="1"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="1"/></svg><span>暂停</span>'
-    } else if (paused) {
-      barGo.dataset.act = 'pause'
-      barGo.className = 'go'
-      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="M4.2 2.8a.8.8 0 0 1 1.22-.68l8 5.2a.8.8 0 0 1 0 1.36l-8 5.2A.8.8 0 0 1 4.2 13.2V2.8z"/></svg><span>继续</span>'
-    } else if (active && data.failed) {
-      barGo.dataset.act = 'retry'
-      barGo.className = 'go warn'
-      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 3v2.8h-2.8"/></svg><span>重试</span>'
-    } else if (active && !data.list.length) {
-      barGo.dataset.act = 'start'
-      barGo.className = 'go done'
-      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3 3L12.8 4.8"/></svg><span>已完成</span>'
-    } else {
-      barGo.dataset.act = 'start'
-      barGo.className = 'go'
-      barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="M4.2 2.8a.8.8 0 0 1 1.22-.68l8 5.2a.8.8 0 0 1 0 1.36l-8 5.2A.8.8 0 0 1 4.2 13.2V2.8z"/></svg><span>一键填写</span>'
-    }
   }
 
   function run() {
@@ -1664,52 +1641,21 @@
     }
   }, true)
 
-  // Floating Obsidian icon launcher <-> Glacier quick control bar + non-blocking mini toast
+  // Minimal draggable Obsidian icon launcher (1-click opens Side Panel) + non-blocking mini toast
   const mount = document.createElement('div')
   const shadow = mount.attachShadow({ mode: 'closed' })
   const dock = document.createElement('div')
   dock.className = 'dock'
   const badge = document.createElement('button')
-  const bar = document.createElement('div')
-  const barGo = document.createElement('button')
-  const barStatus = document.createElement('span')
-  const barStatusDot = document.createElement('i')
-  const barStatusTxt = document.createElement('em')
-  const barSep = document.createElement('span')
-  const barActs = document.createElement('span')
-  const barPanel = document.createElement('button')
-  const barFold = document.createElement('button')
   const pageTip = document.createElement('div')
   pageTip.className = 'tip'
   badge.type = 'button'
   badge.className = 'fab'
-  badge.title = 'JobPilot · 点击展开快捷控制条'
-  badge.setAttribute('aria-label', '展开 JobPilot 快捷控制条')
-  badge.innerHTML = '<svg viewBox="0 0 512 512" width="48" height="48" aria-hidden="true"><defs><linearGradient id="jpBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#282a2f"/><stop offset="100%" stop-color="#0d0e11"/></linearGradient><linearGradient id="jpRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="38%" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.1"/></linearGradient><linearGradient id="jpFold" x1="0" y1="0" x2="0.85" y2="1"><stop offset="0%" stop-color="#141519"/><stop offset="48%" stop-color="#cfd4dc"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs><rect x="0" y="0" width="512" height="512" rx="115" ry="115" fill="url(#jpBg)"/><rect x="2" y="2" width="508" height="508" rx="113" ry="113" fill="none" stroke="url(#jpRim)" stroke-width="5"/><polygon points="310,278 338,248 416,338 362,338" fill="url(#jpFold)"/><polygon points="96,338 256,166 338,248 266,326 226,326 280,264 256,238 152,338" fill="#ffffff"/><path d="M362 92 C366 136 380 150 424 154 C380 158 366 172 362 216 C358 172 344 158 300 154 C344 150 358 136 362 92 Z" fill="#ffffff"/></svg><span class="dot"></span>'
-  bar.className = 'bar'
-  barGo.type = 'button'
-  barGo.className = 'go'
-  barGo.dataset.act = 'start'
-  barGo.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor"><path d="M4.2 2.8a.8.8 0 0 1 1.22-.68l8 5.2a.8.8 0 0 1 0 1.36l-8 5.2A.8.8 0 0 1 4.2 13.2V2.8z"/></svg><span>一键填写</span>'
-  barStatus.className = 'status'
-  barStatusTxt.textContent = '准备就绪'
-  barStatus.append(barStatusDot, barStatusTxt)
-  barSep.className = 'sep'
-  barActs.className = 'acts'
-  barPanel.type = 'button'
-  barPanel.className = 'ic panel-btn'
-  barPanel.title = '打开完整侧边栏（按岗定制 / 处理待填项）'
-  barPanel.setAttribute('aria-label', '打开完整侧边栏')
-  barPanel.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M12.5 3.5v13"/></svg><span>定制面板</span>'
-  barFold.type = 'button'
-  barFold.className = 'ic'
-  barFold.title = '收起为图标'
-  barFold.setAttribute('aria-label', '收起为图标')
-  barFold.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5L13 10l-4.5 4.5"/></svg>'
-  barActs.append(barPanel, barFold)
-  bar.append(barGo, barStatus, barSep, barActs)
-  dock.append(bar, badge)
-  shadow.innerHTML = '<style>@keyframes jpPulse{0%,100%{opacity:1}50%{opacity:.35}}.dock{position:fixed;right:20px;bottom:16%;z-index:2147483646;display:flex;align-items:center;justify-content:flex-end;font-family:"SF Pro Text",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Segoe UI","Microsoft YaHei",sans-serif}.fab{position:relative;width:48px;height:48px;padding:0;border:0;border-radius:14px;background:transparent;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 22px rgba(20,20,22,0.22);transition:transform .18s ease,opacity .18s ease}.fab svg{width:48px;height:48px;display:block;border-radius:14px}.fab:hover{transform:scale(1.04)}.fab:active{transform:scale(0.95)}.dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;opacity:0;transform:scale(0.6);transition:opacity .18s,transform .18s}.fab.running .dot{opacity:1;transform:scale(1);background:#d97706}.fab.done .dot{opacity:1;transform:scale(1);background:#15803d}.fab.warn .dot{opacity:1;transform:scale(1);background:#3b5bdb}.fab.err .dot{opacity:1;transform:scale(1);background:#dc2626}.bar{display:flex;align-items:center;gap:10px;height:46px;padding:5px 7px 5px 6px;border-radius:999px;background:rgba(255,255,255,0.94);backdrop-filter:saturate(160%) blur(20px);-webkit-backdrop-filter:saturate(160%) blur(20px);box-shadow:0 12px 32px -6px rgba(20,20,22,0.16),0 2px 6px rgba(20,20,22,0.06);transform-origin:right center;opacity:0;transform:translateX(8px) scale(0.96);pointer-events:none;position:absolute;right:0;transition:opacity .18s ease,transform .2s cubic-bezier(0.22,1,0.36,1)}.dock.dark .bar{background:rgba(27,27,32,0.92);box-shadow:0 14px 36px rgba(0,0,0,0.55)}.dock.open .bar{opacity:1;transform:translateX(0) scale(1);pointer-events:auto;position:relative}.dock.open .fab{opacity:0;transform:scale(0.86);pointer-events:none;position:absolute;right:0}.go{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px 0 13px;border:0;border-radius:999px;background:#141416;color:#fff;font:700 13px/1 "Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px -3px rgba(20,20,22,0.32);transition:background .15s ease,transform .12s ease}.dock.dark .go{background:#f4f4f2;color:#111113}.go:hover{background:#27272a}.dock.dark .go:hover{background:#ffffff}.go:active{transform:scale(0.96)}.go.running{background:#d97706;color:#fff}.go.done{background:#15803d;color:#fff}.go.warn{background:#141416;color:#fff}.dock.dark .go.warn{background:#f4f4f2;color:#111113}.status{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:400;color:#52525b;white-space:nowrap;max-width:165px;font-variant-numeric:tabular-nums}.status em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.status i{width:6px;height:6px;border-radius:50%;flex:none;background:#787570}.dock.dark .status{color:#a1a1aa}.status.running{color:#b45309;font-weight:700}.status.running i{background:#d97706;animation:jpPulse 1.2s ease-in-out infinite}.dock.dark .status.running{color:#fbbf24}.status.done{color:#15803d;font-weight:700}.status.done i{background:#15803d}.dock.dark .status.done{color:#4ade80}.status.err{color:#dc2626}.status.err i{background:#dc2626}.sep{width:1px;height:16px;background:rgba(20,20,22,0.08);flex:none}.dock.dark .sep{background:rgba(255,255,255,0.1)}.acts{display:inline-flex;align-items:center;gap:4px}.ic{width:30px;height:30px;padding:0;border:0;border-radius:999px;background:transparent;color:#787570;display:grid;place-items:center;cursor:pointer;transition:background .14s,color .14s}.dock.dark .ic{color:#8e8d94}.ic:hover{background:#f2f1ed;color:#141416}.dock.dark .ic:hover{background:#25252b;color:#f4f4f2}.panel-btn{width:auto;height:30px;padding:0 12px 0 10px;display:inline-flex;align-items:center;gap:5px;background:rgba(59,91,219,0.09);color:#3b5bdb;font:700 12px/1 "Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;white-space:nowrap}.dock.dark .panel-btn{background:rgba(124,150,255,0.16);color:#7c96ff}.panel-btn:hover{background:rgba(59,91,219,0.15)}.dock.dark .panel-btn:hover{background:rgba(124,150,255,0.24)}.tip{position:fixed;right:20px;bottom:calc(16% + 58px);max-width:290px;background:#141416;color:#fff;padding:8px 16px;border-radius:999px;font:400 12.5px/1.4 "Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 10px 26px rgba(20,20,22,0.24);z-index:2147483646;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .18s,transform .18s ease}.tip.on{opacity:1;transform:translateY(0)}</style>'
+  badge.title = 'JobPilot · 点击打开侧边栏 · 可上下拖动'
+  badge.setAttribute('aria-label', '打开 JobPilot 侧边栏')
+  badge.innerHTML = '<svg viewBox="0 0 512 512" width="46" height="46" aria-hidden="true"><defs><linearGradient id="jpBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#282a2f"/><stop offset="100%" stop-color="#0d0e11"/></linearGradient><linearGradient id="jpRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/><stop offset="38%" stop-color="#ffffff" stop-opacity="0.04"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.1"/></linearGradient><linearGradient id="jpFold" x1="0" y1="0" x2="0.85" y2="1"><stop offset="0%" stop-color="#141519"/><stop offset="48%" stop-color="#cfd4dc"/><stop offset="100%" stop-color="#ffffff"/></linearGradient></defs><rect x="0" y="0" width="512" height="512" rx="115" ry="115" fill="url(#jpBg)"/><rect x="2" y="2" width="508" height="508" rx="113" ry="113" fill="none" stroke="url(#jpRim)" stroke-width="5"/><polygon points="310,278 338,248 416,338 362,338" fill="url(#jpFold)"/><polygon points="96,338 256,166 338,248 266,326 226,326 280,264 256,238 152,338" fill="#ffffff"/><path d="M362 92 C366 136 380 150 424 154 C380 158 366 172 362 216 C358 172 344 158 300 154 C344 150 358 136 362 92 Z" fill="#ffffff"/></svg><span class="dot"></span>'
+  dock.append(badge)
+  shadow.innerHTML = '<style>@keyframes jpPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}.dock{position:fixed;right:18px;bottom:18%;z-index:2147483646;display:flex;align-items:center;justify-content:flex-end;font-family:"SF Pro Text",-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Segoe UI","Microsoft YaHei",sans-serif}.fab{position:relative;width:46px;height:46px;padding:0;border:0;border-radius:13px;background:transparent;display:grid;place-items:center;cursor:pointer;touch-action:none;user-select:none;box-shadow:0 8px 22px rgba(20,20,22,0.22);transition:transform .16s ease,box-shadow .16s ease}.fab svg{width:46px;height:46px;display:block;border-radius:13px;pointer-events:none}.fab:hover{transform:scale(1.06);box-shadow:0 10px 26px rgba(20,20,22,0.28)}.fab:active{transform:scale(0.95)}.fab.dragging{cursor:grabbing;transform:scale(1.04);transition:none}.dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;opacity:0;transform:scale(0.6);transition:opacity .18s,transform .18s}.fab.running .dot{opacity:1;transform:scale(1);background:#d97706;animation:jpPulse 1.2s ease-in-out infinite}.fab.done .dot{opacity:1;transform:scale(1);background:#15803d}.fab.warn .dot{opacity:1;transform:scale(1);background:#3b5bdb}.fab.err .dot{opacity:1;transform:scale(1);background:#dc2626}.tip{position:fixed;right:18px;bottom:calc(18% + 56px);max-width:290px;background:#141416;color:#fff;padding:8px 16px;border-radius:999px;font:400 12.5px/1.4 "Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;box-shadow:0 10px 26px rgba(20,20,22,0.24);z-index:2147483646;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .18s,transform .18s ease}.tip.on{opacity:1;transform:translateY(0)}</style>'
   shadow.append(pageTip, dock)
   const dockMQ = window.matchMedia('(prefers-color-scheme: dark)')
   let dockTheme = 'system'
@@ -1728,23 +1674,33 @@
     tipTimer = setTimeout(() => pageTip.classList.remove('on'), 2800)
   }
 
+  let dragStartY = 0, dragStartBottom = 0, dragged = false
+  badge.addEventListener('pointerdown', ev => {
+    if (!ev.isTrusted || ev.button !== 0) return
+    dragStartY = ev.clientY
+    dragStartBottom = window.innerHeight - dock.getBoundingClientRect().bottom
+    dragged = false
+    badge.setPointerCapture(ev.pointerId)
+  })
+  badge.addEventListener('pointermove', ev => {
+    if (!badge.hasPointerCapture(ev.pointerId)) return
+    const dy = dragStartY - ev.clientY
+    if (!dragged && Math.abs(dy) < 6) return
+    dragged = true
+    badge.classList.add('dragging')
+    const nextBottom = Math.max(16, Math.min(window.innerHeight - 64, dragStartBottom + dy))
+    dock.style.bottom = nextBottom + 'px'
+    pageTip.style.bottom = (nextBottom + 56) + 'px'
+  })
+  badge.addEventListener('pointerup', ev => {
+    if (badge.hasPointerCapture(ev.pointerId)) badge.releasePointerCapture(ev.pointerId)
+    badge.classList.remove('dragging')
+  })
   badge.onclick = ev => {
     if (!ev.isTrusted) return
-    dock.classList.add('open')
-  }
-  barFold.onclick = ev => {
-    if (!ev.isTrusted) return
-    dock.classList.remove('open')
-  }
-  barPanel.onclick = ev => {
-    if (!ev.isTrusted) return
+    if (dragged) { dragged = false; return }
     call({ op: 'open' }).catch(() => {})
     report()
-  }
-  barGo.onclick = ev => {
-    if (!ev.isTrusted) return
-    const act = barGo.dataset.act || 'start'
-    command({ op: act }).catch(e => { error = e.message; report() })
   }
 
   async function detect() {
