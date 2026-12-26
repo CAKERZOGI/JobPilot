@@ -1642,7 +1642,9 @@
   }, true)
 
   // Minimal draggable Obsidian icon launcher (1-click opens Side Panel) + non-blocking mini toast
+  document.querySelectorAll('[data-jobpilot-dock]').forEach(n => n.remove())
   const mount = document.createElement('div')
+  mount.dataset.jobpilotDock = '1'
   const shadow = mount.attachShadow({ mode: 'closed' })
   const dock = document.createElement('div')
   dock.className = 'dock'
