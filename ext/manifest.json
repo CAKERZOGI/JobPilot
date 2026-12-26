@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JobPilot · 求职助手",
-  "version": "0.7.84",
+  "version": "0.7.85",
   "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEUV7D4f3NjGexCHHnzzNk5SdJ4KiNssjMu4Xj8Pe9XRPQVEPyqkiVV4aZyqem2sRBXgnJkfJZv9LfpAhNvvmcYQ==",
   "icons": {
     "16": "icons/icon16.png",

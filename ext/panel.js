@@ -1,4 +1,4 @@
-let id,cur,jdChanged=false,draftKey='',logs=[]
+let id,cur,jdChanged=false,draftKey='',logs=[],retriedUid=''
 bindThemeBtn($('themeBtn'))
 async function cmd(op,p={}){
  const opt=cur?.doc?{documentId:cur.doc}:{frameId:0}
@@ -49,6 +49,7 @@ function draw(x){
   :x.busy?{t:'第 3 步 · AI 按岗定制文案',d:'基础资料已就绪，AI 正在生成经历/开放题定制文案（通常 10–30 秒；若超时会自动提示重试）。',cls:'run'}
   :emptyProfile?{t:'卡点 · 资料库尚未完善',d:'检测到多项「资料缺失」，请先到「管理中心 → 我的资料」导入简历或补充基础信息，回来再点「一键填写」。',cls:'warn'}
   :pendingDrafts?{t:'下一步 · 核对开放题草稿',d:'AI 已生成 '+pendingDrafts+' 份草稿，请核对下方「按岗定制」卡片，满意点「采纳并填入」，不满意可点「对话修改」。',cls:'run'}
+  :x.failed&&retriedUid===x.uid?{t:'已重试 · 仍有 '+x.failed+' 项需手动填写',d:'这几项控件无法自动匹配或受网页限制，无需再点重试。请点下方「定位」手填一次（插件会自动学习，下次遇到将自动填）。',cls:'warn'}
   :x.failed?{t:'卡点 · 有 '+x.failed+' 项控件填写未确认',d:'可能是页面动态加载或切换卡片打断了下拉/日期控件，点下方「重试失败项」通常可直接补齐；若仍未填上再点「定位」手填。',cls:'warn'}
   :missingReq&&missingReq===needs.length?{t:'卡点 · 资料库缺少 '+missingReq+' 项必填信息',d:'这些字段插件已识别，但你的资料库里为空。可点下方「去补充资料」补齐后回来点「一键填写」，或直接点「定位」手填。',cls:'warn'}
   :needs.length?{t:'卡点 · 还有 '+needs.length+' 项必填未填',d:'无需重点「一键填写」。点下方「定位」手填一次（插件会自动学会），或点「指定」绑定资料库字段。',cls:'warn'}
@@ -81,13 +82,24 @@ function draw(x){
    guideEl.append(acts)
  }else if(x.active&&!running&&x.failed){
    const acts=el('div','','guide-acts')
-   acts.append(
-     btn('重试失败项',guard(async()=>{
+   if(retriedUid===x.uid){
+     const firstFail=needs[0]||x.list[0]
+     if(firstFail)acts.append(btn('定位第 1 项去手填',()=>cmd('locate',{id:firstFail.id}),'primary'))
+     acts.append(btn('再试一次',guard(async()=>{
        const res=await cmd('retry')
        draw(res)
-       toast('正在重试 '+x.failed+' 项未确认控件…')
-     }),'primary')
-   )
+       toast('正在再次重试…')
+     }),'ghost'))
+   }else{
+     acts.append(
+       btn('重试失败项',guard(async()=>{
+         retriedUid=x.uid
+         const res=await cmd('retry')
+         draw(res)
+         toast('正在重试 '+x.failed+' 项未确认控件…')
+       }),'primary')
+     )
+   }
    guideEl.append(acts)
  }
  target.append(guideEl)
@@ -216,6 +228,7 @@ $('jd').oninput=()=>{jdChanged=true;syncGenerateBtn();chrome.storage.session.set
 $('center').onclick=()=>rpc('center')
 for(let op of ['pause','undo'])$(op).onclick=guard(async()=>draw(await cmd(op)))
 $('start').onclick=guard(async()=>{
+ retriedUid=''
  const x=await cmd('start');draw(x)
  toast(x.identifying||x.picking?'正在匹配和选择选项…':'已填或已一致 '+x.success+' 项，未填或异常 '+x.list.length+' 项')
 })
