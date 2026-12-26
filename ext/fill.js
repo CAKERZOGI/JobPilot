@@ -34,7 +34,7 @@
   let profile, active = false, paused = false, version = 0, busy = false
   let jd = '', question = '', error = '', items = [], ms = 0, first = null, start = 0
   const pageUrl = () => location.origin + location.pathname + (location.hash.startsWith('#/') ? location.hash.split('?')[0] : '')
-  let timer, scope, url = pageUrl(), additions = new WeakMap()
+  let timer, scope, url = pageUrl(), additions = new WeakMap(), autoRetried = false
 
   const touched = new WeakSet()
   const locked = new Set()
@@ -1014,7 +1014,7 @@
         openedEdits.add(b)
         openedEdits.add(btn)
         btn.click()
-        schedule()
+        schedule(450)
         return true
       }
     }
@@ -1044,7 +1044,7 @@
       openedEdits.add(cb)
       touched.add(cb)
       cb.click()
-      schedule()
+      schedule(450)
       return true
     }
     const addVerbRe = /^(?:[+＋]\s*)?(?:继续)?(?:添加|新增|增加)/
@@ -1078,7 +1078,7 @@
       if (all('input[type=checkbox]:checked', container).some(c => labelText(c.labels?.[0]).includes('无' + g))) continue
       requested.set(g, count)
       button.click()
-      schedule()
+      schedule(450)
       return true
     }
     for (const { g, list, count, root } of sets.values()) {
@@ -1093,7 +1093,7 @@
         additions.set(scopeRoot, blockCount)
         requested.set(scopeRoot, blockCount)
         btn.click()
-        schedule()
+        schedule(450)
         return true
       }
     }
@@ -1219,7 +1219,22 @@
     clearTimeout(saveTimer)
     clearTimeout(checkTimer)
     saveTimer = setTimeout(saveSections, 650)
-    checkTimer = setTimeout(() => { if (active && !paused && url === pageUrl()) { verify(); report(); autoArchive('待提交') } }, 1650)
+    checkTimer = setTimeout(() => {
+      if (!active || paused || url !== pageUrl()) return
+      verify()
+      // Automatic 1-pass self-retry when transient card expansion / React re-render clobbered 1st-pass writes
+      const failNow = failed()
+      if (!autoRetried && failNow.length && !busy && !identifying && !rows.some(f => pendingPickers.has(f.e))) {
+        autoRetried = true
+        failedEls = new WeakSet()
+        for (const x of failNow) if (!locked.has(x.id)) attempts.delete(x.id)
+        logEvent('检测到 ' + failNow.length + ' 项受页面刷新影响，正在自动补填…', 'run')
+        run()
+        return
+      }
+      report()
+      autoArchive('待提交')
+    }, 1650)
   }
 
   function report() {
@@ -1267,10 +1282,10 @@
     deferChecks()
   }
 
-  function schedule() {
+  function schedule(msDelay = 90) {
     if (!active || paused) return
     clearTimeout(timer)
-    timer = setTimeout(run, 90)
+    timer = setTimeout(run, msDelay)
   }
 
   async function begin(manual) {
@@ -1373,6 +1388,7 @@
     matchNote = ''
     active = false
     paused = false
+    autoRetried = false
     version++
     busy = false
     error = ''
@@ -1400,6 +1416,7 @@
         paused = false
         error = ''
         matchNote = ''
+        autoRetried = false
         failedEls = new WeakSet()
         start = performance.now()
         first = null
