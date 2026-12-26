@@ -967,3 +967,13 @@ html[data-theme="dark"] #toast { background: #27272e; }
 .step-guide.run b { color: var(--blue); }
 .step-guide.warn b { color: var(--amber); }
 .step-guide.good b { color: var(--green); }
+.guide-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.guide-acts button {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}

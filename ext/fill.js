@@ -1404,6 +1404,7 @@
     switch (m.op) {
       case 'start':
         paused = false
+        error = ''
         failedEls = new WeakSet()
         start = performance.now()
         first = null
@@ -1420,12 +1421,31 @@
         if (!paused) run()
         break
       case 'retry':
+        error = ''
         profile = await call({ op: 'profile', manual: true, scope })
         requested.clear()
         failedEls = new WeakSet()
         for (const x of failed()) if (!locked.has(x.id)) attempts.delete(x.id)
         start = performance.now()
         run()
+        break
+      case 'resumeRetry':
+        paused = false
+        error = ''
+        failedEls = new WeakSet()
+        requested.clear()
+        for (const x of failed()) if (!locked.has(x.id)) attempts.delete(x.id)
+        considered.clear()
+        profile = await call({ op: 'profile', manual: true, scope })
+        start = performance.now()
+        if (!active) await begin(true)
+        else run()
+        if (m.jd && m.jd.trim() && (!items.length || items.some(it => it.status === '写入失败'))) {
+          generate(m.jd)
+        } else {
+          startMatching()
+        }
+        logEvent('继续重试剩余项与 AI 定制…', 'run')
         break
       case 'undo':
         paused = true

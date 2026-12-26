@@ -36,7 +36,7 @@ function draw(x){
  target.replaceChildren(titleEl,el('div',pillText,pillCls))
  const pendingDrafts=(x.items||[]).filter(it=>it.status==='待确认'||it.status==='尚未写入').length
  const reqAtt=(x.attachments||[]).filter(a=>a.required).length
- const nextStep=x.error?{t:'卡点排查',d:'请检查「管理中心 → 模型设置」登录状态或网络，排查后直接重试。',cls:'warn'}
+ const nextStep=x.error?{t:'卡点排查',d:'可点下方「去切换模型」切到 Codex 或其他可用模型，切好后直接点「继续重试」接着填（已填好的内容会保留）。',cls:'warn'}
   :x.paused?{t:'已暂停',d:'点击上方「继续」恢复填写，或手动改完网页后直接提交。',cls:''}
   :!x.active?{t:'推荐流程（二选一，无需重复点）',d:'① 先在下方粘贴岗位 JD，再点「按当前 JD 开始填写」（自动先填基础资料，再按岗定制经历与开放题）；② 不需要定制时，直接点「一键填写」即可。',cls:''}
   :x.picking?{t:'第 1 步 · 正在填写',d:'正在自动操作下拉框与日期控件，请稍候（暂时别手动点击网页，以免打断）。',cls:'run'}
@@ -48,6 +48,18 @@ function draw(x){
   :{t:'✓ 全部就绪',d:'无需再点「一键填写」。核对网页信息无误后，直接点网页「提交」按钮即可（将自动归档投递记录）。',cls:'good'}
  const guideEl=el('div','','step-guide '+(nextStep.cls||''))
  guideEl.append(el('b',nextStep.t),el('span',nextStep.d))
+ if(x.error){
+   const acts=el('div','','guide-acts')
+   acts.append(
+     btn('继续重试',guard(async()=>{
+       const res=await cmd('resumeRetry',{jd:$('jd').value||x.jd||''})
+       draw(res)
+       toast('已继续重试剩余项与 AI 定制…')
+     }),'primary'),
+     btn('去切换模型',()=>rpc('center'),'ghost')
+   )
+   guideEl.append(acts)
+ }
  target.append(guideEl)
  if(x.active){
    const stats=el('div','','stats')
