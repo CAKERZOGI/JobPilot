@@ -39,13 +39,18 @@ function draw(x){
  target.replaceChildren(titleEl,pillEl)
  const pendingDrafts=(x.items||[]).filter(it=>it.status==='待确认'||it.status==='尚未写入').length
  const reqAtt=(x.attachments||[]).filter(a=>a.required).length
+ const missingReq=needs.filter(f=>f.why==='资料缺失').length
+ const emptyProfile=x.active&&!running&&(x.success??0)===0&&x.list.filter(f=>f.why==='资料缺失').length>=3
  const nextStep=x.error?{t:'卡点排查',d:'可点下方「去切换模型」切到 Codex 或其他可用模型，切好后直接点「继续重试」接着填（已填好的内容会保留）。',cls:'warn'}
-  :x.paused?{t:'已暂停',d:'点击上方「继续」恢复填写，或手动改完网页后直接提交。',cls:''}
+  :x.paused?{t:'已暂停',d:'已暂停自动填写。可点下方「继续填写」恢复，或手动改完网页后直接提交。',cls:''}
   :!x.active?{t:'推荐流程（二选一，无需重复点）',d:'① 先在下方粘贴岗位 JD，再点「按当前 JD 开始填写」（自动先填基础资料，再按岗定制经历与开放题）；② 不需要定制时，直接点「一键填写」即可。',cls:''}
   :x.picking?{t:'第 1 步 · 正在填写',d:'正在自动操作下拉框与日期控件，请稍候（暂时别手动点击网页，以免打断）。',cls:'run'}
   :x.identifying?{t:'第 2 步 · AI 识别冷门字段',d:'基础资料已秒填，AI 正在分析剩余未识别字段（通常 5–20 秒，耗时取决于所选模型）。',cls:'run'}
   :x.busy?{t:'第 3 步 · AI 按岗定制文案',d:'基础资料已就绪，AI 正在生成经历/开放题定制文案（通常 10–30 秒；若超时会自动提示重试）。',cls:'run'}
-  :pendingDrafts?{t:'下一步 · 核对开放题草稿',d:'AI 已生成 '+pendingDrafts+' 份草稿，请看下方「按岗定制」卡片，满意点「采纳并填入」，不满意可点「对话修改」。',cls:'run'}
+  :emptyProfile?{t:'卡点 · 资料库尚未完善',d:'检测到多项「资料缺失」，请先到「管理中心 → 我的资料」导入简历或补充基础信息，回来再点「一键填写」。',cls:'warn'}
+  :pendingDrafts?{t:'下一步 · 核对开放题草稿',d:'AI 已生成 '+pendingDrafts+' 份草稿，请核对下方「按岗定制」卡片，满意点「采纳并填入」，不满意可点「对话修改」。',cls:'run'}
+  :x.failed?{t:'卡点 · 有 '+x.failed+' 项控件填写未确认',d:'可能是页面动态加载或切换卡片打断了下拉/日期控件，点下方「重试失败项」通常可直接补齐；若仍未填上再点「定位」手填。',cls:'warn'}
+  :missingReq&&missingReq===needs.length?{t:'卡点 · 资料库缺少 '+missingReq+' 项必填信息',d:'这些字段插件已识别，但你的资料库里为空。可点下方「去补充资料」补齐后回来点「一键填写」，或直接点「定位」手填。',cls:'warn'}
   :needs.length?{t:'卡点 · 还有 '+needs.length+' 项必填未填',d:'无需重点「一键填写」。点下方「定位」手填一次（插件会自动学会），或点「指定」绑定资料库字段。',cls:'warn'}
   :reqAtt?{t:'下一步 · 手动上传必填附件',d:'文字项已全部就绪！点下方「待上传附件 → 定位」选文件上传，核对后直接点网页「提交」。',cls:'good'}
   :{t:'✓ 全部就绪',d:'无需再点「一键填写」。核对网页信息无误后，直接点网页「提交」按钮即可（将自动归档投递记录）。',cls:'good'}
@@ -60,6 +65,28 @@ function draw(x){
        toast('已继续重试剩余项与 AI 定制…')
      }),'primary'),
      btn('去切换模型',()=>rpc('center'),'ghost')
+   )
+   guideEl.append(acts)
+ }else if(x.paused){
+   const acts=el('div','','guide-acts')
+   acts.append(btn('继续填写',guard(async()=>draw(await cmd('pause'))),'primary'))
+   guideEl.append(acts)
+ }else if(emptyProfile||(x.active&&!running&&!pendingDrafts&&!x.failed&&missingReq&&missingReq===needs.length)){
+   const acts=el('div','','guide-acts')
+   acts.append(btn('去补充资料',()=>rpc('center'),'primary'))
+   guideEl.append(acts)
+ }else if(x.active&&!running&&pendingDrafts){
+   const acts=el('div','','guide-acts')
+   acts.append(btn('查看待确认草稿 ↓',()=>$('drafts').scrollIntoView({behavior:'smooth',block:'start'}),'primary'))
+   guideEl.append(acts)
+ }else if(x.active&&!running&&x.failed){
+   const acts=el('div','','guide-acts')
+   acts.append(
+     btn('重试失败项',guard(async()=>{
+       const res=await cmd('retry')
+       draw(res)
+       toast('正在重试 '+x.failed+' 项未确认控件…')
+     }),'primary')
    )
    guideEl.append(acts)
  }
@@ -229,7 +256,20 @@ async function init(){
    let v=(await chrome.storage.session.get('jd'+id))['jd'+id];if(v&&v!==cur.jd){$('jd').value=v;jdChanged=true}
    syncGenerateBtn()
    logs=await rpc('records');draw(await cmd('state'))
- }catch(e){$('current').textContent='请在网申页面打开。已打开的网页请刷新后重试。'+e.message}
+ }catch(e){
+   const g=el('div','','step-guide warn')
+   g.append(el('b','当前页面尚未连接插件'),el('span','如果这是在刷新或更新扩展前打开的网申页面，点下方「刷新并重连」即可恢复；如果当前不是网申页，请先切换到网申标签页。'))
+   const acts=el('div','','guide-acts')
+   acts.append(
+     btn('刷新并重连',async()=>{
+       await chrome.tabs.reload(id)
+       setTimeout(init,1500)
+     },'primary'),
+     btn('直接重连',()=>init(),'ghost')
+   )
+   g.append(acts)
+   $('current').replaceChildren(g)
+ }
 }
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=='session')return

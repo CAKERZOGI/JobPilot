@@ -987,6 +987,7 @@
 
   const requested = new Map(), openedEdits = new WeakSet()
   function add(sets) {
+    if (rows.some(f => pendingPickers.has(f.e))) return false
     // Auto-open view-mode resume sections (e.g. PDD 基本信息 with an "编辑" button hiding .ant-form-item rows)
     for (const b of all('button,[role=button],a,span,div')) {
       if (openedEdits.has(b) || b.querySelector('input,textarea,select,div')) continue
@@ -1003,7 +1004,7 @@
         openedEdits.add(btn)
         btn.click()
         schedule()
-        return
+        return true
       }
     }
     // Also auto-check recruiting channel checkboxes ("官网") if none selected yet
@@ -1033,7 +1034,7 @@
       touched.add(cb)
       cb.click()
       schedule()
-      return
+      return true
     }
     const addVerbRe = /^(?:[+＋]\s*)?(?:继续)?(?:添加|新增|增加)/
     const addDenyRe = /上传|附件|简历|照片|文件|图片|链接|作品|删除|移除|取消|清空|导入|复制|预览|提交|保存|登录|注册|搜索|标签|技能标签/
@@ -1067,7 +1068,7 @@
       requested.set(g, count)
       button.click()
       schedule()
-      return
+      return true
     }
     for (const { g, list, count, root } of sets.values()) {
       const scopeRoot = root.closest?.('[class^="apply-block-"],[class*="applyFormModuleWrapper"],section,fieldset,.resume-module,.apply-module') || root
@@ -1082,9 +1083,10 @@
         requested.set(scopeRoot, blockCount)
         btn.click()
         schedule()
-        return
+        return true
       }
     }
+    return false
   }
 
   function failed() {
@@ -1260,11 +1262,15 @@
     const sets = inspect()
     const visibleIds = new Set(rows.map(f => f.id))
     for (const id of attempts.keys()) if (!visibleIds.has(id)) attempts.delete(id)
-    for (const f of todo) write(f)
+    // Expand/add repeatable cards BEFORE queuing async dropdown/date pickers so adding cards never interrupts open popups.
+    const added = add(sets)
+    for (const f of todo) if (!picker(f.e) || rich(f.e)) write(f)
+    if (!added) {
+      for (const f of todo) if (picker(f.e) && !rich(f.e)) write(f)
+    }
     verify()
     ms = Math.round(performance.now() - start)
     report()
-    add(sets)
     if (customizing && !inFlight) queueDrafts()
     if (aiEnabled && !identifying && rows.some(f => !f.k && f.inferKey && !considered.has(f.inferKey))) {
       clearTimeout(inferLater)
@@ -1488,7 +1494,6 @@
         error = m.error
         logEvent('AI 定制失败：' + m.error, 'warn')
         report()
-        queueDrafts()
         break
       case 'apply': {
         const x = items.find(v => v.id === m.id)
