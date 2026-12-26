@@ -280,14 +280,18 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       return tdesignCalendar(box, m, valid, allowDefaultDay)
     }
 
-    // Dual-pane RangePicker (e.g. Alibaba Fusion: two YYYY-MM inputs + left/right month panels + 确定 button)
+    // Dual-pane RangePicker (e.g. Alibaba Fusion: two YYYY-MM inputs + .next-range-picker-left/.next-range-picker-right + 确定 button)
     const rangeInputs = all('input:not([type=hidden])', box).filter(vis)
-    if (rangeInputs.length === 2 && (box.matches('.next-overlay-wrapper,.next-range-picker-panel') || !!box.querySelector('.next-range-picker-panel') || rangeInputs.every(i => /yyyy/i.test(i.placeholder || '')))) {
+    if (rangeInputs.length === 2 && (box.matches('.next-overlay-wrapper,.next-range-picker-panel') || !!box.querySelector('.next-range-picker-panel,.next-range-picker-body,.next-range-picker-left') || rangeInputs.every(i => /yyyy/i.test(i.placeholder || '')))) {
       const cnMonths = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
       const monthRe = /^(?:0?[1-9]|1[0-2]|一|二|三|四|五|六|七|八|九|十|十一|十二)月$/
-      const boxRect = box.getBoundingClientRect()
-      const midX = boxRect.left + boxRect.width / 2
+      const leftPane = box.querySelector('.next-range-picker-left,.next-calendar-body-left')
+      const rightPane = box.querySelector('.next-range-picker-right,.next-calendar-body-right')
+      const r0 = rangeInputs[0].getBoundingClientRect(), r1 = rangeInputs[1].getBoundingClientRect()
+      const midX = (r0.right + r1.left) / 2
       const inHalf = (el, idx) => {
+        if (idx === 0 && leftPane) return leftPane.contains(el)
+        if (idx === 1 && rightPane) return rightPane.contains(el)
         const r = el.getBoundingClientRect()
         const cx = r.left + r.width / 2
         return idx === 0 ? cx < midX : cx >= midX
@@ -297,17 +301,13 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
         if (!dm || +dm[2] < 1 || +dm[2] > 12) return false
         const targetYear = +dm[1], targetMonth = +dm[2]
         const isoStr = dm[1] + '-' + dm[2].padStart(2, '0') + (dm[3] && /dd/i.test(rangeInputs[idx].placeholder || '') ? '-' + dm[3].padStart(2, '0') : '')
-        const inp = rangeInputs[idx]
-        inp.focus({ preventScroll: true })
-        inp.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
-        inp.click()
-        // Try selecting via that half's year-month grid first (most reliable for Fusion React state)
-        const findYearHalf = () => all('div,span,button,a,p,h1,h2,h3,h4', box).find(el => {
+        const scope = (idx === 0 ? leftPane : rightPane) || box
+        const findYearHalf = () => all('div,span,button,a,p,h1,h2,h3,h4', scope).find(el => {
           if (!vis(el) || !inHalf(el, idx)) return false
           const t = el.textContent.replace(/\s+/g, '')
           return /^\d{4}年?$/.test(t) && !Array.from(el.children).some(c => /^\d{4}年?$/.test(c.textContent.replace(/\s+/g, '')))
         })
-        const findMonthsHalf = () => all('td,div,span,li,button,a', box).filter(el => {
+        const findMonthsHalf = () => all('td,div,span,li,button,a', scope).filter(el => {
           if (!available(el) || !inHalf(el, idx)) return false
           const t = el.textContent.replace(/\s+/g, '')
           return monthRe.test(t) && !Array.from(el.children).some(c => monthRe.test(c.textContent.replace(/\s+/g, '')))
@@ -320,7 +320,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
             if (curYear === targetYear) break
             const yrRect = yearEl.getBoundingClientRect()
             let header = yearEl.parentElement, prevBtn = null, nextBtn = null
-            for (let up = 0; up < 3 && header && box.contains(header); up++, header = header.parentElement) {
+            for (let up = 0; up < 3 && header && scope.contains(header); up++, header = header.parentElement) {
               const btns = all('button,a,[role=button],span,i,div,svg', header).filter(el => {
                 if (!available(el) || !inHalf(el, idx) || el === yearEl || el.contains(yearEl) || yearEl.contains(el)) return false
                 if (all('button,a,[role=button],svg', el).length > 1) return false
@@ -349,16 +349,18 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
               const target = hit.querySelector('a,div,button,span') || hit
               target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
               target.click()
-              await new Promise(r => setTimeout(r, 120))
+              await new Promise(r => setTimeout(r, 150))
               return true
             }
           }
         }
         // Fallback: type YYYY-MM directly into that pane's input
+        const inp = rangeInputs[idx]
         if (!inp.readOnly) {
+          inp.focus({ preventScroll: true })
           set(inp, isoStr, true)
           inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
-          await new Promise(r => setTimeout(r, 120))
+          await new Promise(r => setTimeout(r, 150))
           return true
         }
         return false
@@ -639,7 +641,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     const host = e.parentElement?.closest(hosts) || e.closest(hosts) || e
     const valid = () => live(f)
     if (!valid()) return
-    const current = () => jpPlatform.value(host) || jpPlatform.value(e)
+    const current = () => (e.tagName === 'INPUT' && host.matches('.next-range-picker-trigger') ? e.value : (jpPlatform.value(host) || jpPlatform.value(e)))
     const before = current()
     const prior = new Set(all(panels).filter(vis))
     let menu = null, typed = false, clicked = false
