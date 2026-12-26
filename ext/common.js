@@ -2,6 +2,16 @@ const $=id=>document.getElementById(id)
 function el(tag,text,cls){
  const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n
 }
+function waveText(node,text){
+ node.replaceChildren(...Array.from(String(text||'')).map((ch,idx)=>{
+  const sp=document.createElement('span')
+  sp.className='wave-ch'
+  sp.style.setProperty('--i',idx)
+  sp.textContent=ch===' '?'\u00A0':ch
+  return sp
+ }))
+ return node
+}
 const row=(...nodes)=>{const n=el('div','','row');n.append(...nodes);return n}
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,4600)}
 const guard=fn=>async ev=>{let b=ev?.currentTarget;if(b)b.disabled=true;try{return await fn(ev)}catch(e){toast(e.message)}finally{if(b)b.disabled=false}}

@@ -33,7 +33,10 @@ function draw(x){
  const pillCls='status-inline '+(x.error?'st-err':x.paused||!x.active?'st-idle':running?'st-run':x.list.length?'st-warn':'st-done')
  const titleEl=el('div',x.title||x.url,'page-title')
  titleEl.title=x.title||x.url
- target.replaceChildren(titleEl,el('div',pillText,pillCls))
+ const pillEl=el('div','',pillCls+(running?' wave-inline':''))
+ if(running)waveText(pillEl,pillText)
+ else pillEl.textContent=pillText
+ target.replaceChildren(titleEl,pillEl)
  const pendingDrafts=(x.items||[]).filter(it=>it.status==='待确认'||it.status==='尚未写入').length
  const reqAtt=(x.attachments||[]).filter(a=>a.required).length
  const nextStep=x.error?{t:'卡点排查',d:'可点下方「去切换模型」切到 Codex 或其他可用模型，切好后直接点「继续重试」接着填（已填好的内容会保留）。',cls:'warn'}
@@ -169,12 +172,13 @@ function rewrite(text,item,x){
  let a=area(selected?text.value.slice(start,end):text.value,'',6),hint=area('','告诉 AI 希望怎么改，可连续修改',3),prev=[],tools=row(),status=el('p')
  for(let action of ['精简','更具体','减少 AI 腔','突出岗位','四字标题','限 100 字','保留原意'])tools.append(btn(action,()=>hint.value+=action+' '))
  let d=dialog('修改'+(selected?'选中部分':item.label),a,tools,hint,status,row(btn('撤回',()=>{if(prev.length)a.value=prev.pop()}),btn('发送',async()=>{
-   status.textContent='生成中…'
+   status.className='wave-inline'
+   waveText(status,'AI 正在改写中…')
    try{
     let r=await rpc('request',{kind:'rewrite',text:JSON.stringify({jd:x.jd,field:item.label,draft:a.value,request:hint.value})})
     if(!r.text)throw Error('未收到改稿')
-    prev.push(a.value);a.value=r.text;hint.value='';status.textContent='请核实改写内容'
-   }catch(e){status.textContent=e.message}
+    prev.push(a.value);a.value=r.text;hint.value='';status.className='';status.textContent='请核实改写内容'
+   }catch(e){status.className='';status.textContent=e.message}
  }),btn('放入草稿',()=>{if(selected)text.setRangeText(a.value,start,end);else text.value=a.value;d.close()},'primary')))
 }
 function syncGenerateBtn(){

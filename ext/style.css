@@ -977,3 +977,38 @@ html[data-theme="dark"] #toast { background: #27272e; }
   padding: 0 14px;
   font-size: 12.5px;
 }
+@keyframes jpWave {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.72; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.status-pill.wave-loading {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--blue);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+}
+.status-pill.wave-loading .wave-ch,
+.wave-inline .wave-ch {
+  display: inline-block;
+  animation: jpWave 1.35s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 55ms);
+}
+.wave-inline {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--blue);
+  letter-spacing: 0.01em;
+}
+.status-inline.wave-inline {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--blue);
+  flex-wrap: wrap;
+  row-gap: 2px;
+}

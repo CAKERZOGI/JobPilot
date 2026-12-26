@@ -202,7 +202,7 @@ function imports(){
      const status=el('p','AI 会从原文补找漏掉的学校、经历、奖项和证书，不按岗位改写。以下文字会发给所选模型，请检查隐私信息。')
      dialog('AI 整理经历',status,raw,btn('发送并整理',async()=>{
        if(!raw.value.trim()){status.textContent='没有可发送的文字';return}
-       status.textContent='正在整理经历…'
+       status.className='wave-inline';waveText(status,'正在整理经历…')
        try{
          const data=await rpc('request',{kind:'import',text:raw.value})
          if(d.open&&seq===batch)reviewImport(packs,data)
@@ -292,8 +292,8 @@ async function settings(){
    const cfg=prefs.models[service]||{}
    const model=(cfg.model||'默认模型')+(cfg.effort?' · '+cfg.effort:'')
    box.inert=true;pBox.inert=true;oBox.inert=true;provider.disabled=true;actions.inert=true
-   status.className='status-pill st-run'
-   status.textContent=test?'正在保存并测试 '+service+' 连接…':'正在保存设置…'
+   status.className='status-pill st-run wave-loading'
+   waveText(status,test?'正在保存并测试 '+service+' 连接…':'正在保存设置…')
    try{
      await save('prefs',prefs)
      if(test){
