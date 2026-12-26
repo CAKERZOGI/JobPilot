@@ -1396,6 +1396,7 @@
       case 'start':
         paused = false
         error = ''
+        matchNote = ''
         failedEls = new WeakSet()
         start = performance.now()
         first = null
@@ -1423,6 +1424,8 @@
       case 'resumeRetry':
         paused = false
         error = ''
+        matchNote = ''
+        identifying = false
         failedEls = new WeakSet()
         requested.clear()
         for (const x of failed()) if (!locked.has(x.id)) attempts.delete(x.id)
@@ -1437,6 +1440,13 @@
           startMatching()
         }
         logEvent('继续重试剩余项与 AI 定制…', 'run')
+        break
+      case 'skipInfer':
+        version++
+        identifying = false
+        aiEnabled = false
+        matchNote = '已跳过 AI 补充识别，保留本地填写结果'
+        logEvent('已手动跳过 AI 补充识别', 'info')
         break
       case 'undo':
         paused = true

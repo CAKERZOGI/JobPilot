@@ -68,6 +68,10 @@ function draw(x){
      btn('去切换模型',()=>rpc('center'),'ghost')
    )
    guideEl.append(acts)
+ }else if(x.active&&!x.paused&&x.identifying){
+   const acts=el('div','','guide-acts')
+   acts.append(btn('跳过 AI 识别',guard(async()=>draw(await cmd('skipInfer'))),'ghost'))
+   guideEl.append(acts)
  }else if(x.paused){
    const acts=el('div','','guide-acts')
    acts.append(btn('继续填写',guard(async()=>draw(await cmd('pause'))),'primary'))

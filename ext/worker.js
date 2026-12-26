@@ -26,7 +26,7 @@ const get=async k=>{
  if(k==='universal')cachedRules=result||{}
  return result
 }
-const save=async(k,v)=>{await db.set({[k]:await host({op:'seal',value:v})});if(k==='profile')cached=v;if(k==='universal')cachedRules=v}
+const save=async(k,v)=>{await db.set({[k]:await host({op:'seal',value:v})});if(k==='profile')cached=v;if(k==='universal')cachedRules=v;if(k==='prefs')aiQueue=Promise.resolve()}
 const initSidePanel=()=>chrome.sidePanel?.setOptions?.({enabled:false}).catch(()=>{})
 chrome.runtime.onInstalled.addListener(async e=>{
  initSidePanel()
@@ -58,7 +58,11 @@ const ai=(text,check=false)=>{
    const {provider='Codex',models={}}=await get('prefs')||{}
    const keep=setInterval(()=>chrome.runtime.getPlatformInfo(()=>{}),20000)
    try{
-     let ans=await host({op:'generate',text,provider,...models[provider],check})
+     let to
+     let ans=await Promise.race([
+       host({op:'generate',text,provider,...models[provider],check}),
+       new Promise((_,rej)=>{to=setTimeout(()=>rej(Error(provider+' 响应超时（超过 90 秒），请检查额度或切换其他模型')),90000)})
+     ]).finally(()=>clearTimeout(to))
      if(check)return provider+' · 请求成功'
      ans=ans.replace(/<think>[\s\S]*?<\/think>/g,'')
      try{return JSON.parse(ans.slice(ans.indexOf('{'),ans.lastIndexOf('}')+1))}catch{throw Error('返回格式异常，未写入网页')}
