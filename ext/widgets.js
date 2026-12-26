@@ -5,7 +5,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   const panels = [
     jpPlatform.panels,
     '[role=listbox]', '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
-    '.t-cascader__panel', '.el-select-dropdown', '.el-select__popper', '.el-picker__popper', '.ant-select-dropdown', '.rocket-select-dropdown',
+    '.t-cascader__panel', '.el-select-dropdown', '.el-select__popper', '.el-picker__popper', '.ant-select-dropdown', '.rocket-select-dropdown', '.next-overlay-wrapper', '.next-menu',
     '.common-unmodeled-layer', '.area-selector-container', '.el-cascader__dropdown',
     '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
@@ -17,7 +17,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     jpPlatform.tree.tree_node_selector,
     '[role=option]', '.t-select-option', '.t-cascader__item',
     '.phoenix-selectList__listItem', '.list-item-container',
-    '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.area-item-name',
+    '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.next-menu-item', '.area-item-name',
     '.ant-cascader-menu-item', '.el-cascader-node', '.autocomplete-suggestion',
     '.ant-modal-content li', '.ant-popover-inner li'
   ].filter(Boolean).join(',')

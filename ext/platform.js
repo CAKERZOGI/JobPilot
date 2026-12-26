@@ -11,12 +11,12 @@ const jpPlatform = (() => {
     combine('date_range_ancestor_classes'),
     '.t-select', '.t-select-input', '.t-date-picker', '.t-cascader',
     '.atsx-select', '[class*="sd-Select-"]', '.ant-select', '.rocket-select', '.phoenix-select',
-    '.el-select', '.ant-picker', '.el-cascader', '.el-date-editor', '[role=combobox]'
+    '.el-select', '.next-select', '.next-date-picker', '.ud__select', '.ant-picker', '.el-cascader', '.el-date-editor', '[role=combobox]'
   ].filter(Boolean).join(',')
 
   const custom = [
     '[role=combobox]:not(input,select,textarea)',
-    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.rocket-select', '.el-select',
+    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.rocket-select', '.el-select', '.next-select',
     '.t-select:not(:has(input))',
     '[aria-haspopup=listbox]:not(input,select,textarea)'
   ].join(',')
@@ -25,6 +25,7 @@ const jpPlatform = (() => {
     '.ant-select-selection-item',
     '.ant-select-selection-selected-value',
     '.rocket-select-selection-item',
+    '.next-select-values',
     '.el-select__selected-item',
     '.phoenix-select__tagItem',
     '.phoenix-select__tipWrapper--visible',
@@ -60,12 +61,12 @@ const jpPlatform = (() => {
 
   const record = 'article,.experience-item,.resume-item,[data-record],.form_part_container,.resume-entry,.repeat-item,.table-item-wrapper'
   const wrappers = [
-    '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item',
+    '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item', '.next-form-item', '.ud-formily-item',
     '.form-item', '.formItem', '.field', '.form-group', '.apply-item',
     '.field-item', '.form-cell-inner', '.form-row', 'dl', '[class^="apply-field-"]'
   ].join(',')
 
-  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,.table-item-label,label,.label,.form-label,dt,[class*=field-label]'
+  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,.next-form-item-label,.ud-formily-item-label,.table-item-label,label,.label,.form-label,dt,[class*=field-label]'
   const tree = jpSelectors.FEISHU_SELECTORS_CONFIG
 
   function scan(ctrl, vis) {
@@ -93,7 +94,7 @@ const jpPlatform = (() => {
       panels,
       '[role=listbox]', '.common-unmodeled-layer', '.el-picker-panel',
       '.ant-picker-dropdown', '.rocket-select-dropdown', '.area-selector-container',
-      '.el-cascader__dropdown', '.ant-cascader-dropdown', '.el-popper',
+      '.el-cascader__dropdown', '.ant-cascader-dropdown', '.el-popper', '.next-overlay-wrapper',
       '.phoenix-calendar', '.phoenix-calendar-picker-container',
       '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
       '[role=menu]', 'nav'
@@ -140,7 +141,7 @@ const jpPlatform = (() => {
         }
       }
       const own = e.closest(wrappers)
-      const nativeLabel = e.labels?.[0] && !(e.labels[0].contains(e) && e.labels[0].matches('[class*="sd-Input-container"],[class*="sd-Select-container"]')) ? e.labels[0] : null
+      const nativeLabel = e.labels?.[0] && !(e.labels[0].contains(e) && e.labels[0].matches('[class*="sd-Input-container"],[class*="sd-Select-container"],.ud__input-input-wrap')) ? e.labels[0] : null
       const labelNode = label || nativeLabel || own?.querySelector(labelSelectors)
       if (labelNode && !names.has(e)) {
         const text = labelNode.textContent.trim().replace(/([*＊])?[?？]+$/, '$1')
@@ -152,7 +153,7 @@ const jpPlatform = (() => {
           labelNode.matches('.required,.ant-form-item-required,.t-form__label--required') ||
           labelNode.querySelector('.required,.required-star,.is-required') ||
           own?.matches('.t-form__item--required,.is-required') ||
-          !!own?.querySelector('.form-item__required,.icon-cus-bitian')
+          !!own?.querySelector('.form-item__required,.icon-cus-bitian,.ud-formily-item-asterisk,label[required]')
         )
       ) {
         required.add(e)
@@ -162,6 +163,8 @@ const jpPlatform = (() => {
 
     let platform = matched.map(([k]) => k.split('_')[0]).join(' / ') || '通用'
     if (platform === '通用' && document.querySelector('.t-form__item,.t-input,.t-select')) platform = 'TDESIGN'
+    else if (platform === '通用' && document.querySelector('.ud-formily-item,.ud__select,.ud__native-input')) platform = 'FEISHU'
+    else if (platform === '通用' && document.querySelector('.next-form-item,.next-select')) platform = 'ALIBABA'
     else if (platform === '通用' && document.querySelector('.ant-form-item,.rocket-select')) platform = 'ANTD'
     return { controls, sections, names, required, areas, platform }
   }

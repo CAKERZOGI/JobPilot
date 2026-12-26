@@ -60,15 +60,15 @@
   }
 
   const rich = e => e.isContentEditable
-  const generic = t => !t || /^[-—\s]*(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—])([.。…\-—\s]*)$/.test(t.trim()) || /^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(t.trim())
-  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|实习\/工作经历|工作\/实习经历|教育背景|教育经历|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|家庭成员情况|自我描述|自我评价|其他关键信息|获奖信息|获奖经历|语言能力|外语能力|技能证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
+  const generic = t => !t || /^[-—\s]*(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—]|select|number picker|date picker|search|input)([.。…\-—\s]*)$/i.test(t.trim()) || /^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(t.trim())
+  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|教育背景|教育经历|教育情况|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|家庭成员情况|自我描述|自我评价|其他关键信息|获奖信息|获奖经历|竞赛\/奖项|奖励与荣誉|语言能力|外语能力|技能证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
 
   // Map controls to section headings in document order.
   function experienceSections(controls) {
     const map = new WeakMap(), pool = new Set(controls)
     let title = ''
-    const headingSelector = labelSel + ',.title,.table-title,[class*=Title],[class*=title],strong,b'
-    const standard = /^(?:实习经历|实习经验|实习\/工作经历|工作\/实习经历|工作经历|项目经历|项目经验|教育经历|教育背景|获奖信息|获奖经历|校园经历|家庭成员|家庭成员情况|语言能力|外语能力|技能证书|个人证书|资格证书|自我评价|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
+    const headingSelector = labelSel + ',.title,.table-title,.text-h6,[class*=Title],[class*=title],strong,b'
+    const standard = /^(?:实习经历|实习经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|工作经历|项目经历|项目经验|教育经历|教育背景|教育情况|获奖信息|获奖经历|竞赛\/奖项|奖励与荣誉|校园经历|家庭成员|家庭成员情况|语言能力|外语能力|技能证书|个人证书|资格证书|自我评价|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
     for (const e of all(headingSelector + ',' + ctrl)) {
       if (pool.has(e)) {
         if (title) map.set(e, title)
@@ -126,6 +126,8 @@
     }
 
     const explicit = [
+      e.getAttribute('data-form-field-i18n-name'),
+      e.closest?.('[data-form-field-i18n-name]')?.getAttribute('data-form-field-i18n-name'),
       e.getAttribute('aria-label'),
       scanData?.names.get(e),
       labelText(e.labels?.[0]),
@@ -628,7 +630,8 @@
         if (/接受.*调剂|服从调剂/.test(t)) return intent.是否服从调剂 || ''
         if (/接受基层/.test(t)) return intent.是否接受基层工作 || ''
         if (/辅修|双学位/.test(t)) return profileRows('教育经历', '').some(x => x.r.辅修专业) ? '是' : '否'
-        if (/海外教育|海外交换/.test(t)) return profileRows('教育经历', '').some(x => /是/.test(x.r.是否海外教育 || '')) ? '是' : '否'
+        if (/海外教育|海外交换|交换生/.test(t)) return profileRows('教育经历', '').some(x => /是/.test(x.r.是否海外教育 || '')) ? '是' : '否'
+        if (/是否获得国家奖学金/.test(t)) return profileRows('获奖经历', '').some(x => /国家奖学金/.test(x.r.奖项名称 || '')) ? '是' : '否'
         if (/教育经历类别/.test(t)) return profileRows('教育经历', '').some(x => /是/.test(x.r.是否海外教育 || '')) ? '' : '国内教育经历'
         if (/是否.*支教|参加过?支教/.test(t)) return profileRows('校园经历', '').some(x => /支教/.test(JSON.stringify(x.r))) ? '是' : '否'
         if (/有无论文|论文或成果/.test(t)) return profileRows('教育经历', '').some(x => x.r.毕业论文) ? '是' : '否'
@@ -638,7 +641,7 @@
       if (e.type === 'radio') {
         const wantedVal = (k && !repeat.includes(g) ? profile[g]?.[0]?.[k] : undefined) || smartAns || learnedVal
         const cLabel = choice(e)
-        const yesSet = /^(是|接受|愿意|服从|同意|有)$/, noSet = /^(否|无|不接受|不愿意|没有|不存在)$/
+        const yesSet = /^(是|接受|愿意|服从|同意|有)(?:[,，、]|$)/, noSet = /^(否|无|不接受|不愿意|没有|不存在|不服从|不调剂)(?:[,，、]|$)/
         const radioMatch = (opt, want) => {
           const a = compact(opt), b = compact(want)
           if (!a || !b) return false
@@ -954,8 +957,8 @@
     issues = issues.filter(x => x.why !== '与本人资料不一致')
     for (const f of rows) {
       if (f.g !== groups[0] || !['手机号', '邮箱'].includes(f.k) || !profile?.基本资料[0]?.[f.k]) continue
-      const normPhone = v => f.k === '手机号' ? v.replace(/[\s-]/g, '').replace(/^\+86/, '') : v.trim()
-      if (normPhone(f.e.value) !== normPhone(profile.基本资料[0][f.k])) {
+      const normPhone = v => { const s = String(v ?? ''); return f.k === '手机号' ? s.replace(/[\s-]/g, '').replace(/^\+86/, '') : s.trim() }
+      if (normPhone(read(f.e)) !== normPhone(profile.基本资料[0][f.k])) {
         if (!issues.some(x => x.id === f.id)) issues.push({ id: f.id, label: f.label, why: '与本人资料不一致' })
       }
     }
