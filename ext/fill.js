@@ -412,11 +412,13 @@
       if (answers.length && matches.length) logEvent('AI 完成：映射 ' + matches.length + ' 项，直答推导 ' + answers.length + ' 项', 'good')
       else if (matches.length) logEvent('AI 识别完成，新增匹配 ' + matches.length + ' 项', 'good')
       else if (!total) logEvent('AI 识别完成，暂未发现可匹配或可推导项', 'info')
-    } catch {
+    } catch (e) {
       if (v === version) {
         aiEnabled = false
-        matchNote = 'AI 补充识别未完成，已保留本地填写结果'
-        logEvent('AI 补充识别未完成，已保留本地填写结果', 'warn')
+        const reason = e?.message || '模型调用失败'
+        error = 'AI 补充识别失败：' + reason
+        matchNote = 'AI 补充识别未完成（' + reason + '），已保留本地填写结果'
+        logEvent('AI 补充识别失败：' + reason, 'warn')
       }
     } finally {
       if (v === version) {
