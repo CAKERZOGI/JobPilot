@@ -901,7 +901,10 @@
         }
         continue
       }
-      todo.push({ ...f, val })
+      const rangeEnd = (e.closest?.('.next-range-picker-trigger') && (k === '入学时间' || k === '开始时间'))
+        ? (row?.r?.[g === '教育经历' ? '毕业时间' : '结束时间'] || '')
+        : ''
+      todo.push({ ...f, val, ...(rangeEnd ? { rangeEnd } : {}) })
     }
     return sets
   }

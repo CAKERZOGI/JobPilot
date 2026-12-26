@@ -263,7 +263,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     return false
   }
 
-  async function calendar(box, val, valid, current, allowDefaultDay) {
+  async function calendar(box, val, valid, current, allowDefaultDay, f) {
     if (/至今|在读|现在/.test(String(val || ''))) {
       const nowBtn = all('button,a,span,div,li', box).find(el => available(el) && !el.children.length && /^(至今|现在)$/.test(el.textContent.trim()))
       if (nowBtn) {
@@ -275,6 +275,106 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     }
     const m = String(val).match(/^(\d{4})[-./年](\d{1,2})(?:[-./月](\d{1,2}))?[日月]?$/)
     if (!m || +m[2] < 1 || +m[2] > 12) return false
+
+    if (box.matches('.t-date-picker__panel-container') || box.querySelector('.t-date-picker__panel')) {
+      return tdesignCalendar(box, m, valid, allowDefaultDay)
+    }
+
+    // Dual-pane RangePicker (e.g. Alibaba Fusion: two YYYY-MM inputs + left/right month panels + 确定 button)
+    const rangeInputs = all('input:not([type=hidden])', box).filter(vis)
+    if (rangeInputs.length === 2 && (box.matches('.next-overlay-wrapper,.next-range-picker-panel') || !!box.querySelector('.next-range-picker-panel') || rangeInputs.every(i => /yyyy/i.test(i.placeholder || '')))) {
+      const cnMonths = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二']
+      const monthRe = /^(?:0?[1-9]|1[0-2]|一|二|三|四|五|六|七|八|九|十|十一|十二)月$/
+      const boxRect = box.getBoundingClientRect()
+      const midX = boxRect.left + boxRect.width / 2
+      const inHalf = (el, idx) => {
+        const r = el.getBoundingClientRect()
+        const cx = r.left + r.width / 2
+        return idx === 0 ? cx < midX : cx >= midX
+      }
+      const fillHalf = async (idx, dateStr) => {
+        const dm = String(dateStr || '').match(/^(\d{4})[-./年](\d{1,2})(?:[-./月](\d{1,2}))?[日月]?$/)
+        if (!dm || +dm[2] < 1 || +dm[2] > 12) return false
+        const targetYear = +dm[1], targetMonth = +dm[2]
+        const isoStr = dm[1] + '-' + dm[2].padStart(2, '0') + (dm[3] && /dd/i.test(rangeInputs[idx].placeholder || '') ? '-' + dm[3].padStart(2, '0') : '')
+        const inp = rangeInputs[idx]
+        inp.focus({ preventScroll: true })
+        inp.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+        inp.click()
+        // Try selecting via that half's year-month grid first (most reliable for Fusion React state)
+        const findYearHalf = () => all('div,span,button,a,p,h1,h2,h3,h4', box).find(el => {
+          if (!vis(el) || !inHalf(el, idx)) return false
+          const t = el.textContent.replace(/\s+/g, '')
+          return /^\d{4}年?$/.test(t) && !Array.from(el.children).some(c => /^\d{4}年?$/.test(c.textContent.replace(/\s+/g, '')))
+        })
+        const findMonthsHalf = () => all('td,div,span,li,button,a', box).filter(el => {
+          if (!available(el) || !inHalf(el, idx)) return false
+          const t = el.textContent.replace(/\s+/g, '')
+          return monthRe.test(t) && !Array.from(el.children).some(c => monthRe.test(c.textContent.replace(/\s+/g, '')))
+        })
+        if (findMonthsHalf().length >= 6 && findYearHalf()) {
+          for (let step = 0; step < 30 && valid(); step++) {
+            const yearEl = findYearHalf()
+            if (!yearEl) break
+            const curYear = parseInt(yearEl.textContent, 10)
+            if (curYear === targetYear) break
+            const yrRect = yearEl.getBoundingClientRect()
+            let header = yearEl.parentElement, prevBtn = null, nextBtn = null
+            for (let up = 0; up < 3 && header && box.contains(header); up++, header = header.parentElement) {
+              const btns = all('button,a,[role=button],span,i,div,svg', header).filter(el => {
+                if (!available(el) || !inHalf(el, idx) || el === yearEl || el.contains(yearEl) || yearEl.contains(el)) return false
+                if (all('button,a,[role=button],svg', el).length > 1) return false
+                const r = el.getBoundingClientRect()
+                if (r.width < 6 || r.height < 6 || r.width > 64 || r.height > 64) return false
+                return Math.abs((r.top + r.bottom) / 2 - (yrRect.top + yrRect.bottom) / 2) < 28
+              })
+              const outer = btns.filter(b => !btns.some(p => p !== b && p.contains(b)))
+              const lefts = outer.filter(b => b.getBoundingClientRect().right <= yrRect.left + 8).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+              const rights = outer.filter(b => b.getBoundingClientRect().left >= yrRect.right - 8).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+              if (lefts.length && rights.length) { prevBtn = lefts[0]; nextBtn = rights[rights.length - 1]; break }
+            }
+            const btn = targetYear < curYear ? prevBtn : nextBtn
+            if (!btn) break
+            btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+            btn.click()
+            if (!await wait(() => { const y = findYearHalf(); return y && parseInt(y.textContent, 10) !== curYear }, 350, valid)) break
+          }
+          const finalYear = findYearHalf()
+          if (finalYear && parseInt(finalYear.textContent, 10) === targetYear) {
+            const hit = findMonthsHalf().find(el => {
+              const s = norm(el.textContent).replace(/月$/, '')
+              return +s === targetMonth || cnMonths[targetMonth - 1] === s
+            })
+            if (hit) {
+              const target = hit.querySelector('a,div,button,span') || hit
+              target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+              target.click()
+              await new Promise(r => setTimeout(r, 120))
+              return true
+            }
+          }
+        }
+        // Fallback: type YYYY-MM directly into that pane's input
+        if (!inp.readOnly) {
+          set(inp, isoStr, true)
+          inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }))
+          await new Promise(r => setTimeout(r, 120))
+          return true
+        }
+        return false
+      }
+      const isEnd = /结束|毕业/.test(f?.k || '')
+      if (!isEnd) {
+        const ok0 = await fillHalf(0, val)
+        if (!ok0) return false
+        if (f?.rangeEnd && !/至今|现在|在读/.test(f.rangeEnd)) {
+          await fillHalf(1, f.rangeEnd)
+        }
+        return true
+      } else {
+        return await fillHalf(1, val)
+      }
+    }
 
     if (box.matches('.t-date-picker__panel-container') || box.querySelector('.t-date-picker__panel')) {
       return tdesignCalendar(box, m, valid, allowDefaultDay)
@@ -599,9 +699,9 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       if (!valid()) return
 
       let handledByBeisen = false
-      if (dates && menu && (menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-calendar,.ant-picker-panel,.el-picker-panel,.ud__picker-panel,.next-calendar,.next-calendar2') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-calendar,.ant-calendar-picker-container,.ant-picker-dropdown,.el-picker-panel,.ud__picker-dropdown,.throne-biz-date-range-picker-panel,.next-calendar-panel,.next-calendar2-panel,.next-date-picker-panel'))) {
+      if (dates && menu && (host.matches('.next-range-picker-trigger,.next-date-picker') || menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-calendar,.ant-picker-panel,.el-picker-panel,.ud__picker-panel,.next-calendar,.next-calendar2,.next-range-picker-panel') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-calendar,.ant-calendar-picker-container,.ant-picker-dropdown,.el-picker-panel,.ud__picker-dropdown,.throne-biz-date-range-picker-panel,.next-calendar-panel,.next-calendar2-panel,.next-date-picker-panel,.next-range-picker-panel'))) {
         const allowDefaultDay = f.k !== '出生日期'
-        if (!await calendar(menu, f.val, valid, current, allowDefaultDay)) {
+        if (!await calendar(menu, f.val, valid, current, allowDefaultDay, f)) {
           return fail(f, '日期控件未确认（或缺少具体日，未补造）')
         }
         clicked = true
