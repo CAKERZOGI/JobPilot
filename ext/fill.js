@@ -55,7 +55,7 @@
     if (!l) return ''
     if (l.matches?.('[class*="sd-Input-container"],[class*="sd-Select-container"]')) return ''
     const copy = l.cloneNode(true)
-    copy.querySelectorAll('input,select,textarea,.remarkShow,[class*="sd-Input-display-value"],.ant-select-selection-item,.ant-select-selection-selected-value,.el-select__selected-item,.phoenix-select__tipWrapper,.t-select__single').forEach(n => n.remove())
+    copy.querySelectorAll('input,select,textarea,.remarkShow,[class*="sd-Input-display-value"],.ant-select-selection-item,.ant-select-selection-selected-value,.el-select__selected-item,.phoenix-select__tipWrapper,.t-select__single,.ud__select__selector__selectItem').forEach(n => n.remove())
     return copy.textContent.trim().replace(/([*＊])?[?？]+$/, '$1')
   }
 
@@ -527,8 +527,9 @@
       if (e.matches('[autocomplete=one-time-code]')) continue
 
       // Skip phone country-code dropdown (+86) when a sibling phone input exists in the same form item
-      const dispVal = (e.value || jpPlatform.value(e.closest(jpPlatform.hosts)) || '').trim()
-      if (e.tagName === 'INPUT' && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"],.el-input-group__prepend'))) {
+      const dispHost = e.parentElement?.closest(jpPlatform.hosts) || e.closest(jpPlatform.hosts)
+      const dispVal = (e.value || jpPlatform.value(dispHost) || jpPlatform.value(e) || '').trim()
+      if ((e.tagName === 'INPUT' || e.matches(jpPlatform.custom)) && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"],.el-input-group__prepend'))) {
         const w = e.closest(jpPlatform.wrappers)
         if (w && all('input:not([type=hidden])', w).filter(vis).length > 1) continue
       }
@@ -550,9 +551,29 @@
       if (/^(实习经历|工作经历|项目经历|教育经历)$/.test(g) && /^(请选择|请输入)?(开始|结束)时间$/.test(e.placeholder || '')) {
         label = e.placeholder.replace(/^请(选择|输入)/, '')
       }
+      const fieldWrap = e.closest(jpPlatform.wrappers)
+      if (fieldWrap && /^(实习经历|工作经历|项目经历|教育经历|校园经历)$/.test(g) && /^(起止时间|起止年月|起止日期|就读时间|在校时间|实习时间|工作时间|项目时间|时间)$/.test(semantic(label))) {
+        const datePeers = all('input:not([type=hidden],[type=radio],[type=checkbox],[type=file])', fieldWrap).filter(vis)
+        if (datePeers.length === 2) {
+          const idx = datePeers.indexOf(e)
+          if (idx === 0) label = g === '教育经历' ? '入学时间' : '开始时间'
+          else if (idx === 1) label = g === '教育经历' ? '毕业时间' : '结束时间'
+        }
+      }
+      if (fieldWrap && g === '基本资料' && /^(个人证件|证件|证件信息)$/.test(semantic(label))) {
+        const idPeers = all('input:not([type=hidden],[type=radio],[type=checkbox],[type=file]),' + jpPlatform.custom, fieldWrap).filter(vis)
+        if (idPeers.length > 1 && (e.matches(jpPlatform.custom) || !!e.closest('.ud__select,.ant-select,.el-select,.t-select,.next-select'))) {
+          label = '证件类型'
+        }
+      }
       if (g === '基本资料' && /建议使用QQ邮箱/.test(label)) label = '邮箱'
 
       let k = forms[g].find(x => isMatch(label, x))
+      if (!k && semantic(label) === '描述') {
+        if (g === '实习经历' || g === '工作经历') k = '工作描述'
+        else if (g === '项目经历') k = '项目描述'
+        else if (g === '校园经历') k = '活动描述'
+      }
       if (!k && g === '实习经历' && /实习公司/.test(e.placeholder || '')) k = '公司名称'
       if (!k && g === '实习经历' && /职位|岗位/.test(e.placeholder || '')) k = '职位名称'
       if (!k && ['实习经历', '工作经历'].includes(g) && /工作描述|实习描述|工作职责/.test(e.placeholder || '')) k = '工作描述'
@@ -625,7 +646,7 @@
       const smartAns = (() => {
         const t = semantic(label)
         const intent = profile?.求职意向?.[0] || {}
-        if (/何种途径|招聘渠道|了解.*招聘|信息来源/.test(t)) return '官网'
+        if (/何种途径|招聘渠道|(了解|获知).*(招聘|校招|社招)|信息来源/.test(t)) return '官网'
         if (/夫妻关系|直系血亲|旁系血亲|近姻亲|亲属.*任职|亲友.*任职/.test(t)) return intent.是否有亲属任职 || ''
         if (/接受.*调剂|服从调剂/.test(t)) return intent.是否服从调剂 || ''
         if (/接受基层/.test(t)) return intent.是否接受基层工作 || ''
@@ -997,7 +1018,23 @@
         hit.click()
       }
     }
-    const hasInternPage = all('.tit-wrap,.tit,h1,h2,h3,h4,legend').some(h => /实习经历|实习经验/.test(h.textContent || ''))
+    const hasInternPage = all('.tit-wrap,.tit,.applyFormModuleWrapper-text,h1,h2,h3,h4,legend').some(h => /实习经历|实习经验/.test(h.textContent || ''))
+    // Auto-uncheck "没有实习经历" / "无实习经历" toggles when the user's profile actually has entries for that section
+    for (const cb of all('input[type=checkbox]:checked')) {
+      if (openedEdits.has(cb) || touched.has(cb)) continue
+      const cbWrap = cb.closest('label,.ud__checkbox__wrapper,.ant-checkbox-wrapper,.el-checkbox,.t-checkbox') || cb.parentElement
+      if (!cbWrap || !vis(cbWrap)) continue
+      const cbTxt = cbWrap.textContent.replace(/\s+/g, '')
+      const m = cbTxt.match(/^(?:无|没有)(实习经历|工作经历|项目经历|教育经历|校园经历|获奖经历|语言能力)$/)
+      if (!m) continue
+      const g = groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(m[1]))
+      if (!g || !profileRows(g, m[1], hasInternPage).length) continue
+      openedEdits.add(cb)
+      touched.add(cb)
+      cb.click()
+      schedule()
+      return
+    }
     const addVerbRe = /^(?:[+＋]\s*)?(?:继续)?(?:添加|新增|增加)/
     const addDenyRe = /上传|附件|简历|照片|文件|图片|链接|作品|删除|移除|取消|清空|导入|复制|预览|提交|保存|登录|注册|搜索|标签|技能标签/
     const buttons = all('button,[role=button],a,span,div').filter(b => {
@@ -1009,8 +1046,8 @@
       const button = b.closest('button,[role=button],a') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const btnRaw = button.textContent.trim()
-      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module') || button.parentElement
-      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"]') || button.parentElement
+      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
       const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
       const g = matchGroup(btnRaw) || matchGroup(secHead)
       if (!g || !repeat.includes(g)) continue
@@ -1033,7 +1070,7 @@
       return
     }
     for (const { g, list, count, root } of sets.values()) {
-      const scopeRoot = root.closest?.('[class^="apply-block-"],section,fieldset,.resume-module,.apply-module') || root
+      const scopeRoot = root.closest?.('[class^="apply-block-"],[class*="applyFormModuleWrapper"],section,fieldset,.resume-module,.apply-module') || root
       const blockCount = all('[class^="apply-fields-"]', scopeRoot).filter(vis).length || count
       if (!blockCount || blockCount >= list.length || (requested.has(scopeRoot) && requested.get(scopeRoot) >= blockCount)) continue
       const btn = all('button,[role=button]', scopeRoot).find(b =>

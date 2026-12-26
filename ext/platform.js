@@ -31,6 +31,7 @@ const jpPlatform = (() => {
     '.phoenix-select__tipWrapper--visible',
     '.phoenix-select__placeHolder:not(.phoenix-select__placeHolder--show)',
     '.ud__select__selection-item',
+    '.ud__select__selector__selectItem',
     '.atsx-select-selection-item',
     '.t-select__single',
     '.t-tag-input .t-tag',
@@ -59,7 +60,7 @@ const jpPlatform = (() => {
     return ''
   }
 
-  const record = 'article,.experience-item,.resume-item,[data-record],.form_part_container,.resume-entry,.repeat-item,.table-item-wrapper'
+  const record = 'article,.experience-item,.resume-item,[data-record],.form_part_container,.resume-entry,.repeat-item,.table-item-wrapper,[class*="apply-form-array-card-content"],.register-form-group-wrapper'
   const wrappers = [
     '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item', '.next-form-item', '.ud-formily-item',
     '.form-item', '.formItem', '.field', '.form-group', '.apply-item',
@@ -94,6 +95,7 @@ const jpPlatform = (() => {
       panels,
       '[role=listbox]', '.common-unmodeled-layer', '.el-picker-panel',
       '.ant-picker-dropdown', '.rocket-select-dropdown', '.area-selector-container',
+      '.ud__picker-dropdown', '.throne-biz-date-range-picker-panel',
       '.el-cascader__dropdown', '.ant-cascader-dropdown', '.el-popper', '.next-overlay-wrapper',
       '.phoenix-calendar', '.phoenix-calendar-picker-container',
       '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',

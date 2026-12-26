@@ -8,6 +8,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     '.t-cascader__panel', '.el-select-dropdown', '.el-select__popper', '.el-picker__popper', '.ant-select-dropdown', '.rocket-select-dropdown', '.next-overlay-wrapper', '.next-menu',
     '.common-unmodeled-layer', '.area-selector-container', '.el-cascader__dropdown',
     '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
+    '.ud__picker-dropdown', '.throne-biz-date-range-picker-panel',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
     '.autocomplete-suggestions', '.ant-modal-content', '.ant-popover-inner'
   ].filter(Boolean).join(',')
@@ -63,6 +64,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   const available = o => vis(o) && !o.matches(
     '[disabled],[aria-disabled=true],.is-disabled,.t-is-disabled,' +
     '.ant-select-item-option-disabled,.rocket-select-item-option-disabled,.ant-picker-cell-disabled,.t-date-picker__cell--disabled,' +
+    '.ud__picker__cell-disabled,.ud__picker__cell-outOfView,.ud__select__list__item-disabled,' +
     '.disabled,.prev-month,.next-month,.t-date-picker__cell--additional,' +
     '.phoenix-calendar-disabled-cell,.phoenix-calendar-month-panel-cell-disabled,' +
     '.phoenix-calendar-last-month-cell,.phoenix-calendar-next-month-btn-day,' +
@@ -261,6 +263,15 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   }
 
   async function calendar(box, val, valid, current, allowDefaultDay) {
+    if (/至今|在读|现在/.test(String(val || ''))) {
+      const nowBtn = all('button,a,span,div,li', box).find(el => available(el) && !el.children.length && /^(至今|现在)$/.test(el.textContent.trim()))
+      if (nowBtn) {
+        nowBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+        nowBtn.click()
+        return true
+      }
+      return false
+    }
     const m = String(val).match(/^(\d{4})[-./年](\d{1,2})(?:[-./月](\d{1,2}))?[日月]?$/)
     if (!m || +m[2] < 1 || +m[2] > 12) return false
 
@@ -585,7 +596,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       if (!valid()) return
 
       let handledByBeisen = false
-      if (dates && menu && (menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-calendar,.ant-picker-panel,.el-picker-panel') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-calendar,.ant-calendar-picker-container,.ant-picker-dropdown,.el-picker-panel'))) {
+      if (dates && menu && (menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-calendar,.ant-picker-panel,.el-picker-panel,.ud__picker-panel') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-calendar,.ant-calendar-picker-container,.ant-picker-dropdown,.el-picker-panel,.ud__picker-dropdown,.throne-biz-date-range-picker-panel'))) {
         const allowDefaultDay = f.k !== '出生日期'
         if (!await calendar(menu, f.val, valid, current, allowDefaultDay)) {
           return fail(f, '日期控件未确认（或缺少具体日，未补造）')
@@ -752,7 +763,8 @@ function jobPilotAlias(key, x, y) {
     是否接受基层工作: [['是', 'true'], ['否', 'false']],
     是否有亲属任职: [['是', 'true', '有'], ['否', 'false', '无']],
     考试名称: [['cet-4', 'cet4', '大学英语四级', '英语四级', '四级'], ['cet-6', 'cet6', '大学英语六级', '英语六级', '六级'], ['ielts', '雅思'], ['toefl', '托福']],
-    外语等级: [['cet-4', 'cet4', '大学英语四级', '英语四级', '四级'], ['cet-6', 'cet6', '大学英语六级', '英语六级', '六级'], ['ielts', '雅思'], ['toefl', '托福']]
+    外语等级: [['cet-4', 'cet4', '大学英语四级', '英语四级', '四级'], ['cet-6', 'cet6', '大学英语六级', '英语六级', '六级'], ['ielts', '雅思'], ['toefl', '托福']],
+    熟练程度: [['精通', '母语', '流利'], ['熟练', '良好', '熟练掌握'], ['一般', '了解', '入门']]
   }
   const stripParen = s => String(s || '').toLowerCase().replace(/[（(][^）)]*[）)]/g, '').trim()
   const nx = String(x || '').toLowerCase(), ny = String(y || '').toLowerCase()

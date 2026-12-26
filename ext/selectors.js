@@ -37,6 +37,9 @@ const jpSelectors={
     "option_selector": ".ant-select-dropdown-menu-item, .ant-select-item, .ant-menu-item, .ant-select-item-option, li[role='option']"
   },
   "FEISHU_SELECTORS_CONFIG": {
+    "group_class": "[class*='applyFormModuleWrapper']",
+    "level1_class": ".applyFormModuleWrapper-text",
+    "level2_class": ".ud-formily-item-label",
     "select_ancestor_classes": ".ud__select",
     "date_input_ancestor_classes": ".ud__picker-dateInput",
     "date_range_ancestor_classes": ".throne-biz-date-range-picker-input",
