@@ -9,7 +9,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     '.common-unmodeled-layer', '.area-selector-container', '.el-cascader__dropdown',
     '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
     '.ud__picker-dropdown', '.throne-biz-date-range-picker-panel',
-    '.mtd-datepicker-pop', '.mtd-select-popup', '.mtd-select-filter-dropdown', '.mtd-cascader-menus',
+    '.mtd-datepicker-pop', '.mtd-select-popup', '.mtd-select-popup-wrapper', '.mtd-select-filter-dropdown', '.mtd-cascader-menus', '.mtd-popover',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
     '.autocomplete-suggestions', '.ant-modal-content', '.ant-popover-inner'
   ].filter(Boolean).join(',')
@@ -61,7 +61,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
   }
 
   const norm = x => String(x || '').normalize('NFKC').replace(/\s/g, '').toLowerCase()
-  const text = o => (o.querySelector('.ud__tree__node__label,.area-text-label,.ant-select-item-option-content,.rocket-select-item-option-content,.el-cascader-node__label,.t-select-option__content') || o).textContent.trim()
+  const text = o => (o.querySelector('.ud__tree__node__label,.area-text-label,.ant-select-item-option-content,.rocket-select-item-option-content,.el-cascader-node__label,.t-select-option__content,.mtd-select-item-content') || o).textContent.trim()
   const available = o => vis(o) && !o.matches(
     '[disabled],[aria-disabled=true],.is-disabled,.t-is-disabled,' +
     '.ant-select-item-option-disabled,.rocket-select-item-option-disabled,.ant-picker-cell-disabled,.t-date-picker__cell--disabled,' +
@@ -694,10 +694,11 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       const isArea = region.test(f.k)
       if (!menu) menu = await wait(panel, 420, valid)
       const elOpening = host?.matches?.('.el-select') && !!host.querySelector('.is-reverse')
-      if (!menu && !elOpening && host && host !== e && valid()) {
-        host.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))
-        host.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
-        host.click()
+      const clickTarget = host?.matches?.('.mtd-select') ? (host.querySelector('.mtd-select-filter [role="button"], .mtd-select-filter') || host) : host
+      if (!menu && !elOpening && clickTarget && clickTarget !== e && valid()) {
+        clickTarget.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))
+        clickTarget.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+        clickTarget.click()
         menu = panel() || await wait(panel, 420, valid)
       }
       if (!valid()) return

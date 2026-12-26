@@ -658,6 +658,7 @@
         if (/夫妻关系|直系血亲|旁系血亲|近姻亲|亲属.*任职|亲友.*任职/.test(t)) return intent.是否有亲属任职 || ''
         if (/接受.*调剂|服从调剂/.test(t)) return intent.是否服从调剂 || ''
         if (/接受基层/.test(t)) return intent.是否接受基层工作 || ''
+        if (/是否.*全日制/.test(t)) return profileRows('教育经历', '').some(x => /全日制/.test(x.r.学习形式 || '')) ? '是' : '否'
         if (/辅修|双学位/.test(t)) return profileRows('教育经历', '').some(x => x.r.辅修专业) ? '是' : '否'
         if (/海外教育|海外交换|交换生/.test(t)) return profileRows('教育经历', '').some(x => /是/.test(x.r.是否海外教育 || '')) ? '是' : '否'
         if (/是否获得国家奖学金/.test(t)) return profileRows('获奖经历', '').some(x => /国家奖学金/.test(x.r.奖项名称 || '')) ? '是' : '否'
@@ -1050,15 +1051,16 @@
     const addVerbRe = /^(?:[+＋]\s*)?(?:继续)?(?:添加|新增|增加)/
     const addDenyRe = /上传|附件|简历|照片|文件|图片|链接|作品|删除|移除|取消|清空|导入|复制|预览|提交|保存|登录|注册|搜索|标签|技能标签/
     const buttons = all('button,[role=button],a,span,div').filter(b => {
-      if (b.querySelector('input,textarea,select,div')) return false
+      if (b.querySelector('input,textarea,select')) return false
+      if (!b.matches('.list_add') && b.querySelector('div')) return false
       const btnTxt = b.textContent.replace(/\s/g, '').replace(/[（(][^）)]*[）)]/g, '')
       return btnTxt.length >= 2 && btnTxt.length <= 18 && addVerbRe.test(btnTxt) && !addDenyRe.test(btnTxt)
     })
     for (const b of buttons) {
-      const button = b.closest('button,[role=button],a') || b
+      const button = b.closest('button,[role=button],a,.list_add') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const btnRaw = button.textContent.trim()
-      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"],.model_form') || button.parentElement
+      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"],.model_form,.model_edit') || button.parentElement
       const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
       const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
       const g = matchGroup(btnRaw) || matchGroup(secHead)
