@@ -532,12 +532,13 @@
     for (const e of controls) {
       if (e.matches('[autocomplete=one-time-code]') || e.closest('[class*="--hidden--"]')) continue
 
-      // Skip phone country-code dropdown (+86) when a sibling phone input exists in the same form item
+      // Skip phone country-code dropdown (+86) when a sibling phone input exists or inside a dedicated country-code selector
+      if (e.closest('.cpo-phone-select-inner')) continue
       const dispHost = e.parentElement?.closest(jpPlatform.hosts) || e.closest(jpPlatform.hosts)
       const dispVal = (e.value || jpPlatform.value(dispHost) || jpPlatform.value(e) || '').trim()
       if ((e.tagName === 'INPUT' || e.matches(jpPlatform.custom)) && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"],.el-input-group__prepend'))) {
         const w = e.closest(jpPlatform.wrappers)
-        if (w && all('input:not([type=hidden])', w).filter(vis).length > 1) continue
+        if ((w && all('input:not([type=hidden])', w).filter(vis).length > 1) || e.closest('.cpo-phone-select')) continue
       }
 
       let title = sections.get(e), g = group(title), label = name(e, title)
@@ -1722,7 +1723,7 @@
     const eligible = all(ctrl + ',' + jpPlatform.custom).filter(vis).length >= 1 &&
       /网申|招聘|简历|申请|应聘|求职|教育经历|实习经历|投递|resume|application/i.test(document.title + ' ' + document.body.innerText.slice(0, 2500))
     if (!eligible) return
-    if (!mount.isConnected) document.documentElement.append(mount)
+    if (window === window.top && !mount.isConnected) document.documentElement.append(mount)
     if (active) return
     const prev = await call({ op: 'ready', scope })
     if (prev) jd = prev
