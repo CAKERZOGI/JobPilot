@@ -25,6 +25,7 @@ const jpPlatform = (() => {
     '.ant-select-selection-item',
     '.ant-select-selection-selected-value',
     '.rocket-select-selection-item',
+    '.next-tag-body',
     '.next-select-values',
     '.el-select__selected-item',
     '.phoenix-select__tagItem',
@@ -46,7 +47,7 @@ const jpPlatform = (() => {
       return checked?.querySelector('.phoenix-radio__radio-text')?.textContent?.trim() || checked?.textContent?.trim() || ''
     }
     const tag = e.querySelector?.(valueSelector)?.textContent?.replace(/[×✕✖]/g, '').trim()
-    if (tag) return tag
+    if (tag && !/^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(tag)) return tag
     if (e.getAttribute?.('aria-valuetext')) return e.getAttribute('aria-valuetext')
     if (typeof e.value === 'string' && e.value) return e.value
     const inner = e.querySelector?.('input:not([type=hidden])')
@@ -97,6 +98,7 @@ const jpPlatform = (() => {
       '.ant-picker-dropdown', '.rocket-select-dropdown', '.area-selector-container',
       '.ud__picker-dropdown', '.throne-biz-date-range-picker-panel',
       '.el-cascader__dropdown', '.ant-cascader-dropdown', '.el-popper', '.next-overlay-wrapper',
+      '.next-calendar-panel', '.next-calendar2-panel', '.next-date-picker-panel',
       '.phoenix-calendar', '.phoenix-calendar-picker-container',
       '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
       '[role=menu]', 'nav'

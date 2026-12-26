@@ -287,6 +287,22 @@
         return { g: '教育经历', k, row: list.length === 1 ? list[0] : null }
       }
     }
+    if (/评奖评优|竞赛获奖|获奖情况|荣誉奖励|奖励与荣誉|获奖经历/.test(t) && e.tagName === 'TEXTAREA') {
+      const awards = profileRows('获奖经历', '').map(({ r }) => {
+        const parts = [r.获奖时间, r.奖项名称, r.奖项级别 ? `（${r.奖项级别}）` : ''].filter(Boolean)
+        return parts.join(' ').replace(/\s+（/g, '（')
+      }).filter(Boolean)
+      if (awards.length) {
+        const limit = e.maxLength > 0 && e.maxLength < 100000 ? e.maxLength : 500
+        let text = ''
+        for (const a of awards) {
+          const next = text ? text + '；' + a : a
+          if (next.length > limit) break
+          text = next
+        }
+        return { g: '获奖经历', k: '奖项名称', row: { r: { 奖项名称: text }, i: 0 } }
+      }
+    }
     if (context !== '基本资料') return
     if (t === '职业资格证书') {
       const names = profileRows('技能证书', '').map(x => x.r.证书名称).filter(v => v && /资格|从业|执业|注册/.test(v))
@@ -311,22 +327,6 @@
       const p0 = profile[context][0] || {}
       const areaVal = p0.现居地 || p0.户籍地 || p0.籍贯 || ''
       return { g: context, k: '现居地', row: { r: { 现居地: areaVal }, i: 0 } }
-    }
-    if (/评奖评优|竞赛获奖|获奖情况|荣誉奖励/.test(t) && e.tagName === 'TEXTAREA') {
-      const awards = profileRows('获奖经历', '').map(({ r }) => {
-        const parts = [r.获奖时间, r.奖项名称, r.奖项级别 ? `（${r.奖项级别}）` : ''].filter(Boolean)
-        return parts.join(' ').replace(/\s+（/g, '（')
-      }).filter(Boolean)
-      if (awards.length) {
-        const limit = e.maxLength > 0 && e.maxLength < 100000 ? e.maxLength : 500
-        let text = ''
-        for (const a of awards) {
-          const next = text ? text + '；' + a : a
-          if (next.length > limit) break
-          text = next
-        }
-        return { g: '获奖经历', k: '奖项名称', row: { r: { 奖项名称: text }, i: 0 } }
-      }
     }
     if (t === '身份证' && (e.tagName === 'SELECT' || picker(e))) return { g: context, k: '证件类型', row: { r: profile[context][0], i: 0 } }
   }
@@ -396,7 +396,11 @@
     logEvent('AI 正在分析 ' + labels.length + ' 个未识别字段…', 'run')
     report()
     try {
-      const res = await call({ op: 'infer', labels })
+      let inferTo
+      const res = await Promise.race([
+        call({ op: 'infer', labels }),
+        new Promise((_, rej) => { inferTo = setTimeout(() => rej(Error('模型响应超时（超过 60 秒），请检查当前模型额度或切换其他模型')), 60000) })
+      ]).finally(() => clearTimeout(inferTo))
       if (v !== version || url !== pageUrl() || paused) return
       const matches = Array.isArray(res) ? res : (Array.isArray(res?.matches) ? res.matches : [])
       const answers = Array.isArray(res?.answers) ? res.answers : []
@@ -526,7 +530,7 @@
     const hasIntern = [...sections.values()].some(t => /实习/.test(t))
 
     for (const e of controls) {
-      if (e.matches('[autocomplete=one-time-code]')) continue
+      if (e.matches('[autocomplete=one-time-code]') || e.closest('[class*="--hidden--"]')) continue
 
       // Skip phone country-code dropdown (+86) when a sibling phone input exists in the same form item
       const dispHost = e.parentElement?.closest(jpPlatform.hosts) || e.closest(jpPlatform.hosts)
@@ -545,7 +549,7 @@
         label = w?.querySelector(jpPlatform.labelSelectors + ',legend')?.textContent?.trim() || e.name
       }
 
-      if (!label || /验证码|密码|推荐码|邀请码|内推码|内推人|搜索|captcha|password|otp/i.test(label)) continue
+      if (!label || /验证码|密码|推荐码|邀请码|内推码|内推人|搜索|附件上传|fileMark|captcha|password|otp/i.test(label)) continue
       if (/紧急联系人/.test(title) && !label.includes('紧急')) label = /电话|手机/.test(label) ? '紧急联系电话' : /姓名/.test(label) ? '紧急联系人' : label
       if (/推荐人|担保人|证明人|联系人信息|配偶|父亲|母亲|监护人|推荐关系|介绍人/.test(title) && !title.includes('紧急')) continue
       if (/紧急联系人/.test(label) || label === '紧急联系电话') g = groups[0]
@@ -608,6 +612,7 @@
         const ck = forms['计算机技能'].find(x => isMatch(label, x))
         if (ck) { g = '计算机技能'; k = ck }
       }
+      if (!k && g === '教育经历' && isMatch(label, '语种')) { g = '外语能力'; k = '语种' }
       let basicEduSummary = false
       if (!k && g === groups[0]) {
         const candidates = repeat.filter(other => other !== '家庭成员').flatMap(other => forms[other].filter(x => isMatch(label, x)).map(x => [other, x]))
@@ -1049,8 +1054,8 @@
       const button = b.closest('button,[role=button],a') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const btnRaw = button.textContent.trim()
-      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"]') || button.parentElement
-      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"]') || button.parentElement
+      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
       const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
       const g = matchGroup(btnRaw) || matchGroup(secHead)
       if (!g || !repeat.includes(g)) continue

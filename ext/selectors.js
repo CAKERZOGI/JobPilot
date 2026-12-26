@@ -59,5 +59,14 @@ const jpSelectors={
     "date_input_ancestor_classes": ".t-date-picker",
     "option_container_selector": ".t-popup, .t-select__dropdown, .t-date-picker__panel-container, .t-cascader__panel",
     "option_selector": ".t-select-option, .t-cascader__item"
+  },
+  "ALIBABA_SELECTORS_CONFIG": {
+    "group_class": "[class*='FormCard--formCard--']",
+    "level1_class": "[class*='FormCard--formCardTitle']",
+    "level2_class": ".next-form-item-label",
+    "select_ancestor_classes": ".next-select, .deep-select",
+    "date_input_ancestor_classes": ".next-date-picker, .next-range-picker-trigger",
+    "option_container_selector": ".next-overlay-wrapper, .next-menu, .deep-select-popup",
+    "option_selector": ".next-menu-item"
   }
 }

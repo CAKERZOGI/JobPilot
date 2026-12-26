@@ -993,6 +993,12 @@ html[data-theme="dark"] #toast { background: #27272e; }
   border-radius: 999px;
   background: color-mix(in srgb, var(--blue) 10%, transparent);
 }
+.wave-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+}
 .status-pill.wave-loading .wave-ch,
 .wave-inline .wave-ch {
   display: inline-block;

@@ -3,13 +3,16 @@ function el(tag,text,cls){
  const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n
 }
 function waveText(node,text){
- node.replaceChildren(...Array.from(String(text||'')).map((ch,idx)=>{
+ const wrap=document.createElement('span')
+ wrap.className='wave-wrap'
+ wrap.append(...Array.from(String(text||'')).map((ch,idx)=>{
   const sp=document.createElement('span')
   sp.className='wave-ch'
   sp.style.setProperty('--i',idx)
   sp.textContent=ch===' '?'\u00A0':ch
   return sp
  }))
+ node.replaceChildren(wrap)
  return node
 }
 const row=(...nodes)=>{const n=el('div','','row');n.append(...nodes);return n}
