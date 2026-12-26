@@ -9,6 +9,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     '.common-unmodeled-layer', '.area-selector-container', '.el-cascader__dropdown',
     '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
     '.ud__picker-dropdown', '.throne-biz-date-range-picker-panel',
+    '.mtd-datepicker-pop', '.mtd-select-popup', '.mtd-select-filter-dropdown', '.mtd-cascader-menus',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
     '.autocomplete-suggestions', '.ant-modal-content', '.ant-popover-inner'
   ].filter(Boolean).join(',')
@@ -18,7 +19,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     jpPlatform.tree.tree_node_selector,
     '[role=option]', '.t-select-option', '.t-cascader__item',
     '.phoenix-selectList__listItem', '.list-item-container',
-    '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.next-menu-item', '.area-item-name',
+    '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.next-menu-item', '.mtd-select-item', '.mtd-cascader-menu-item', '.area-item-name',
     '.ant-cascader-menu-item', '.el-cascader-node', '.autocomplete-suggestion',
     '.ant-modal-content li', '.ant-popover-inner li'
   ].filter(Boolean).join(',')
@@ -66,6 +67,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     '.ant-select-item-option-disabled,.rocket-select-item-option-disabled,.ant-picker-cell-disabled,.t-date-picker__cell--disabled,' +
     '.ud__picker__cell-disabled,.ud__picker__cell-outOfView,.ud__select__list__item-disabled,' +
     '.next-calendar-cell-prev-month,.next-calendar-cell-next-month,.next-calendar2-cell-disabled,' +
+    '.mtd-select-item-disabled,.mtd-cascader-menu-item-disabled,' +
     '.disabled,.prev-month,.next-month,.t-date-picker__cell--additional,' +
     '.phoenix-calendar-disabled-cell,.phoenix-calendar-month-panel-cell-disabled,' +
     '.phoenix-calendar-last-month-cell,.phoenix-calendar-next-month-btn-day,' +
@@ -701,7 +703,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
       if (!valid()) return
 
       let handledByBeisen = false
-      if (dates && menu && (host.matches('.next-range-picker-trigger,.next-date-picker') || menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-calendar,.ant-picker-panel,.el-picker-panel,.ud__picker-panel,.next-calendar,.next-calendar2,.next-range-picker-panel') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-calendar,.ant-calendar-picker-container,.ant-picker-dropdown,.el-picker-panel,.ud__picker-dropdown,.throne-biz-date-range-picker-panel,.next-calendar-panel,.next-calendar2-panel,.next-date-picker-panel,.next-range-picker-panel'))) {
+      if (dates && menu && (host.matches('.next-range-picker-trigger,.next-date-picker,.mtd-date-picker') || menu.querySelector('table,.t-date-picker__panel,.phoenix-calendar,.ant-calendar,.ant-picker-panel,.el-picker-panel,.ud__picker-panel,.next-calendar,.next-calendar2,.next-range-picker-panel,.mtd-month-calendar,.mtd-date-calendar') || menu.matches('.t-date-picker__panel-container,.phoenix-calendar,.phoenix-date-picker,.ant-calendar,.ant-calendar-picker-container,.ant-picker-dropdown,.el-picker-panel,.ud__picker-dropdown,.throne-biz-date-range-picker-panel,.next-calendar-panel,.next-calendar2-panel,.next-date-picker-panel,.next-range-picker-panel,.mtd-datepicker-pop'))) {
         const allowDefaultDay = f.k !== '出生日期'
         if (!await calendar(menu, f.val, valid, current, allowDefaultDay, f)) {
           return fail(f, '日期控件未确认（或缺少具体日，未补造）')

@@ -68,5 +68,14 @@ const jpSelectors={
     "date_input_ancestor_classes": ".next-date-picker, .next-range-picker-trigger",
     "option_container_selector": ".next-overlay-wrapper, .next-menu, .deep-select-popup",
     "option_selector": ".next-menu-item"
+  },
+  "MEITUAN_SELECTORS_CONFIG": {
+    "group_class": ".model_form, .base_info_form",
+    "level1_class": ".model_title",
+    "level2_class": ".mtd-form-item-label, .mtd-form-item-body > .label",
+    "select_ancestor_classes": ".mtd-select, .mtd-cascader",
+    "date_input_ancestor_classes": ".mtd-date-picker",
+    "option_container_selector": ".mtd-select-popup, .mtd-select-filter-dropdown, .mtd-cascader-menus, .mtd-datepicker-pop",
+    "option_selector": ".mtd-select-item, .mtd-cascader-menu-item"
   }
 }

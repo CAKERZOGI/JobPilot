@@ -533,7 +533,7 @@
       if (e.matches('[autocomplete=one-time-code]') || e.closest('[class*="--hidden--"]')) continue
 
       // Skip phone country-code dropdown (+86) when a sibling phone input exists or inside a dedicated country-code selector
-      if (e.closest('.cpo-phone-select-inner')) continue
+      if (e.closest('.cpo-phone-select-inner,.form_item_phone_code')) continue
       const dispHost = e.parentElement?.closest(jpPlatform.hosts) || e.closest(jpPlatform.hosts)
       const dispVal = (e.value || jpPlatform.value(dispHost) || jpPlatform.value(e) || '').trim()
       if ((e.tagName === 'INPUT' || e.matches(jpPlatform.custom)) && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"],.el-input-group__prepend'))) {
@@ -567,13 +567,13 @@
           else if (idx === 1) label = g === '教育经历' ? '毕业时间' : '结束时间'
         }
       }
-      if (fieldWrap && g === '基本资料' && /^(个人证件|证件|证件信息)$/.test(semantic(label))) {
+      if (fieldWrap && g === '基本资料' && (e.closest('.form_item_identification_code') || /^(个人证件|证件|证件信息)$/.test(semantic(label)))) {
         const idPeers = all('input:not([type=hidden],[type=radio],[type=checkbox],[type=file]),' + jpPlatform.custom, fieldWrap).filter(vis)
-        if (idPeers.length > 1 && (e.matches(jpPlatform.custom) || !!e.closest('.ud__select,.ant-select,.el-select,.t-select,.next-select'))) {
+        if (e.closest('.form_item_identification_code') || (idPeers.length > 1 && (e.matches(jpPlatform.custom) || !!e.closest('.ud__select,.ant-select,.el-select,.t-select,.next-select,.mtd-select')))) {
           label = '证件类型'
         }
       }
-      if (g === '基本资料' && /建议使用QQ邮箱/.test(label)) label = '邮箱'
+      if (g === '基本资料' && /建议(使用|填写).*邮箱/.test(label)) label = '邮箱'
 
       let k = forms[g].find(x => isMatch(label, x))
       if (!k && semantic(label) === '描述') {
@@ -1058,8 +1058,8 @@
       const button = b.closest('button,[role=button],a') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const btnRaw = button.textContent.trim()
-      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"]') || button.parentElement
-      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"],.model_form') || button.parentElement
+      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
       const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
       const g = matchGroup(btnRaw) || matchGroup(secHead)
       if (!g || !repeat.includes(g)) continue
@@ -1222,8 +1222,8 @@
     checkTimer = setTimeout(() => {
       if (!active || paused || url !== pageUrl()) return
       verify()
-      // Automatic 1-pass self-retry when transient card expansion / React re-render clobbered 1st-pass writes
-      const failNow = failed()
+      // Automatic 1-pass self-retry ONLY for transient re-render/interruption failures (not missing dropdown options)
+      const failNow = failed().filter(x => /未保留|未确认选中|操作失败/.test(x.why || ''))
       if (!autoRetried && failNow.length && !busy && !identifying && !rows.some(f => pendingPickers.has(f.e))) {
         autoRetried = true
         failedEls = new WeakSet()
