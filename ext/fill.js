@@ -1051,20 +1051,63 @@
     const addVerbRe = /^(?:[+＋]\s*)?(?:继续)?(?:添加|新增|增加)/
     const addDenyRe = /上传|附件|简历|照片|文件|图片|链接|作品|删除|移除|取消|清空|导入|复制|预览|提交|保存|登录|注册|搜索|标签|技能标签/
     const buttons = all('button,[role=button],a,span,div').filter(b => {
-      if (b.querySelector('input,textarea,select')) return false
-      if (!b.matches('.list_add') && b.querySelector('div')) return false
+      if (b.querySelector('input,textarea,select,form,table')) return false
+      const childDivs = b.querySelectorAll('div')
+      if (childDivs.length > 2) return false
+      // Prefer the innermost element that holds the full add-button text (avoid matching both outer wrapper and inner span)
       const btnTxt = b.textContent.replace(/\s/g, '').replace(/[（(][^）)]*[）)]/g, '')
-      return btnTxt.length >= 2 && btnTxt.length <= 18 && addVerbRe.test(btnTxt) && !addDenyRe.test(btnTxt)
+      if (btnTxt.length < 2 || btnTxt.length > 18 || !addVerbRe.test(btnTxt) || addDenyRe.test(btnTxt)) return false
+      if (Array.from(b.children).some(c => c.textContent.replace(/\s/g, '').replace(/[（(][^）)]*[）)]/g, '') === btnTxt)) return false
+      return true
     })
+    const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
+    const resolveAddSection = button => {
+      const btnRaw = button.textContent.trim()
+      const knownContainer = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"],.model_form,.model_edit')
+      const directG = matchGroup(btnRaw)
+      if (directG && repeat.includes(directG)) {
+        const c = knownContainer || button.parentElement
+        const h = c?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+        return { g: directG, container: c, secHead: h }
+      }
+      if (knownContainer) {
+        const h = knownContainer.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+        const kg = matchGroup(h)
+        if (kg && repeat.includes(kg)) return { g: kg, container: knownContainer, secHead: h }
+      }
+      // Universal ancestor climb: walk up from bare "+ 添加" until we find the nearest container holding exactly ONE repeatable section heading
+      const headingCand = el => {
+        if (!vis(el) || button.contains(el) || el.contains(button) || el.closest('input,textarea,select,button,a')) return ''
+        if (el.childElementCount > 2 || el.querySelector('input,textarea,select,form')) return ''
+        const t = el.textContent.replace(/\s|[*＊]/g, '').replace(/[（(][^）)]*[）)]/g, '')
+        if (t.length < 2 || t.length > 16) return ''
+        return t
+      }
+      for (let cur = button.parentElement, up = 0; cur && cur !== document.body && up < 7; up++, cur = cur.parentElement) {
+        const found = new Map()
+        for (const el of cur.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading],p,span,div,label,strong,b')) {
+          const t = headingCand(el)
+          if (!t) continue
+          const g = matchGroup(t)
+          if (g && repeat.includes(g) && (titles.test(t) || /^(教育经历|实习经历|工作经历|项目经历|校园经历|获奖经历|荣誉|奖项|竞赛|证书|技能证书|语言能力|语言水平|家庭成员)$/.test(t))) {
+            if (!found.has(g)) found.set(g, t)
+          }
+        }
+        if (found.size === 1) {
+          const [[g, secHead]] = found.entries()
+          return { g, container: cur, secHead }
+        }
+        if (found.size > 1) break // Climbed too high (reached parent holding multiple sections)
+      }
+      return null
+    }
     for (const b of buttons) {
       const button = b.closest('button,[role=button],a,.list_add') || b
       if (!vis(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('button[type=submit],a[href]:not([href="#"])') || (button.type === 'submit' && button.form)) continue
       const btnRaw = button.textContent.trim()
-      const container = button.closest('section,fieldset,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"],.model_form,.model_edit') || button.parentElement
-      const secHead = container?.querySelector('.tit-wrap,.tit,.table-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
-      const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
-      const g = matchGroup(btnRaw) || matchGroup(secHead)
-      if (!g || !repeat.includes(g)) continue
+      const resolved = resolveAddSection(button)
+      if (!resolved) continue
+      const { g, container, secHead } = resolved
       const secHint = (container?.querySelector('.tit-wrap,.tit,small,p,.hint')?.textContent || '') + ' ' + btnRaw
       const pList = profileRows(g, secHint, hasInternPage)
       if (/其他外语/.test(btnRaw + secHead) && !pList.some(x => x.r.语种 && !/英语/i.test(x.r.语种))) continue
