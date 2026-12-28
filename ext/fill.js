@@ -817,14 +817,24 @@
         if (matches.length === 1 && !used.has(matches[0].i)) { order.set(f.n, matches[0]); used.add(matches[0].i) }
         else if (matches.length) order.set(f.n, null)
       }
-      // Relay deduplication: skip records already rendered as saved display cards (e.g. PDD 证书1 / 教育经历1)
-      if (block.length && anchor && anchor !== '语种') {
+      // Relay deduplication: skip records already rendered as saved display cards (works across all repeatable groups & modals)
+      const dedupKey = anchor === '语种' ? '考试名称' : anchor
+      if (block.length && dedupKey) {
         const openForms = block.map(f => f.e.closest('form,.ant-form')).filter(Boolean)
         const savedText = savedSectionText(block[0].e, openForms, g)
         if (savedText) {
-          for (const x of (profile[g] || []).map((r, i) => ({ r, i }))) {
-            const av = String(x.r?.[anchor] || '').trim()
-            if (av.length >= 2 && savedText.includes(av)) used.add(x.i)
+          const allRows = (profile[g] || []).map((r, i) => ({ r, i }))
+          for (const x of allRows) {
+            const av = String(x.r?.[dedupKey] || '').trim()
+            if (av.length < 2 || !savedText.includes(av)) continue
+            const sameAnchor = allRows.filter(y => String(y.r?.[dedupKey] || '').trim() === av).length > 1
+            if (sameAnchor && g === '教育经历') {
+              const yr = String(x.r?.入学时间 || '').slice(0, 4)
+              const deg = String(x.r?.学历 || '').slice(0, 2)
+              if ((yr && savedText.includes(yr)) || (deg && savedText.includes(deg))) used.add(x.i)
+            } else {
+              used.add(x.i)
+            }
           }
         }
       }
