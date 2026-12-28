@@ -539,7 +539,7 @@
       if (e.closest('.cpo-phone-select-inner,.form_item_phone_code')) continue
       const dispHost = e.parentElement?.closest(jpPlatform.hosts) || e.closest(jpPlatform.hosts)
       const dispVal = (e.value || jpPlatform.value(dispHost) || jpPlatform.value(e) || '').trim()
-      if ((e.tagName === 'INPUT' || e.matches(jpPlatform.custom)) && (/^\+\d{1,4}$/.test(dispVal) || !!e.closest('[class^="code-"],.el-input-group__prepend'))) {
+      if ((e.tagName === 'INPUT' || e.matches(jpPlatform.custom)) && (/^(?:中国(?:大陆)?\s*)?\+\d{1,4}(?:\s*中国(?:大陆)?)?$|^中国大陆$/.test(dispVal) || !!e.closest('[class^="code-"],.el-input-group__prepend'))) {
         const w = e.closest(jpPlatform.wrappers)
         if ((w && all('input:not([type=hidden])', w).filter(vis).length > 1) || e.closest('.cpo-phone-select')) continue
       }
@@ -570,7 +570,7 @@
           else if (idx === 1) label = g === '教育经历' ? '毕业时间' : '结束时间'
         }
       }
-      if (fieldWrap && g === '基本资料' && (e.closest('.form_item_identification_code') || /^(个人证件|证件|证件信息)$/.test(semantic(label)))) {
+      if (fieldWrap && g === '基本资料' && (e.closest('.form_item_identification_code') || /^(个人证件|证件|证件信息|证件号码|身份证号)/.test(semantic(label)))) {
         const idPeers = all('input:not([type=hidden],[type=radio],[type=checkbox],[type=file]),' + jpPlatform.custom, fieldWrap).filter(vis)
         if (e.closest('.form_item_identification_code') || (idPeers.length > 1 && (e.matches(jpPlatform.custom) || !!e.closest('.ud__select,.ant-select,.el-select,.t-select,.next-select,.mtd-select')))) {
           label = '证件类型'
