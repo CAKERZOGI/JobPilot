@@ -41,12 +41,14 @@ function draw(x){
  const reqAtt=(x.attachments||[]).filter(a=>a.required).length
  const missingReq=needs.filter(f=>f.why==='资料缺失').length
  const emptyProfile=x.active&&!running&&(x.success??0)===0&&x.list.filter(f=>f.why==='资料缺失').length>=3
+ const noForm=x.active&&!running&&(x.success??0)===0&&(x.scanned??0)<=2
  const nextStep=x.error?{t:'卡点排查',d:'可点下方「去切换模型」切到 Codex 或其他可用模型，切好后直接点「继续重试」接着填（已填好的内容会保留）。',cls:'warn'}
   :x.paused?{t:'已暂停',d:'已暂停自动填写。可点下方「继续填写」恢复，或手动改完网页后直接提交。',cls:''}
   :!x.active?{t:'推荐流程（二选一，无需重复点）',d:'① 先在下方粘贴岗位 JD，再点「按当前 JD 开始填写」（自动先填基础资料，再按岗定制经历与开放题）；② 不需要定制时，直接点「一键填写」即可。',cls:''}
   :x.picking?{t:'第 1 步 · 正在填写',d:'正在自动操作下拉框与日期控件，请稍候（暂时别手动点击网页，以免打断）。',cls:'run'}
   :x.identifying?{t:'第 2 步 · AI 识别冷门字段',d:'基础资料已秒填，AI 正在分析剩余未识别字段（通常 5–20 秒，耗时取决于所选模型）。',cls:'run'}
   :x.busy?{t:'第 3 步 · AI 按岗定制文案',d:'基础资料已就绪，AI 正在生成经历/开放题定制文案（通常 10–30 秒；若超时会自动提示重试）。',cls:'run'}
+  :noForm?{t:'未检测到简历表单（仅扫描到 '+(x.scanned??0)+' 个输入框）',d:'当前页可能还未进入「填写简历」编辑态，或表单在未展开的弹窗/标签页里；打开编辑表单后再点「一键填写」。',cls:'warn'}
   :emptyProfile?{t:'卡点 · 资料库尚未完善',d:'检测到多项「资料缺失」，请先到「管理中心 → 我的资料」导入简历或补充基础信息，回来再点「一键填写」。',cls:'warn'}
   :pendingDrafts?{t:'下一步 · 核对开放题草稿',d:'AI 已生成 '+pendingDrafts+' 份草稿，请核对下方「按岗定制」卡片，满意点「采纳并填入」，不满意可点「对话修改」。',cls:'run'}
   :x.failed&&retriedUid===x.uid?{t:'已重试 · 仍有 '+x.failed+' 项需手动填写',d:'这几项控件无法自动匹配或受网页限制，无需再点重试。请点下方「定位」手填一次（插件会自动学习，下次遇到将自动填）。',cls:'warn'}
@@ -268,6 +270,8 @@ $('trust').onclick=guard(async()=>{
 async function init(){
  id=Number(new URLSearchParams(location.search).get('tab'))||(await chrome.tabs.query({active:true,currentWindow:true}))[0].id
  await update()
+ const savedTask=(await chrome.storage.session.get('task'+id))['task'+id]
+ if(savedTask?.doc)cur=savedTask
  try{
    draw(await cmd('state'));await trust()
    let v=(await chrome.storage.session.get('jd'+id))['jd'+id];if(v&&v!==cur.jd){$('jd').value=v;jdChanged=true}

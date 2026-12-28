@@ -173,7 +173,11 @@ async function route(m,s){
    }
    if(m.op==='status'){
      let prev=await task(t)
-     if(prev&&prev.doc!==doc&&prev.since>m.since)return
+     if(prev&&prev.doc!==doc){
+       const pScan=prev.scanned||0, cScan=m.info?.scanned||0
+       if(pScan>cScan&&pScan>=3)return
+       if(pScan===cScan&&prev.since>m.since)return
+     }
      return mem.set({[tk(t)]:{...m.info,id:t,doc,since:m.since}})
    }
    if(m.op==='profile'){
