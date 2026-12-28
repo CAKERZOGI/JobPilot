@@ -61,14 +61,14 @@
 
   const rich = e => e.isContentEditable
   const generic = t => !t || /^[-—\s]*(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—]|select|number picker|date picker|search|input)([.。…\-—\s]*)$/i.test(t.trim()) || /^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(t.trim())
-  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|教育背景|教育经历|教育情况|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|家庭成员情况|自我描述|自我评价|其他关键信息|获奖信息|获奖经历|竞赛\/奖项|奖励与荣誉|语言能力|外语能力|技能证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
+  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|教育背景|教育经历|教育情况|实习经历|实习经验|项目经验|项目经历|校园经历|家庭成员|家庭成员情况|自我描述|自我评价|其他关键信息|获奖信息|获奖经历|竞赛\/奖项|奖励与荣誉|荣誉奖励|语言能力|语言水平|语言\/证书\/技能|外语能力|技能证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
 
   // Map controls to section headings in document order.
   function experienceSections(controls) {
     const map = new WeakMap(), pool = new Set(controls)
     let title = ''
     const headingSelector = labelSel + ',.title,.table-title,.text-h6,[class*=Title],[class*=title],strong,b'
-    const standard = /^(?:实习经历|实习经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|工作经历|项目经历|项目经验|教育经历|教育背景|教育情况|获奖信息|获奖经历|竞赛\/奖项|奖励与荣誉|校园经历|家庭成员|家庭成员情况|语言能力|外语能力|技能证书|个人证书|资格证书|自我评价|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
+    const standard = /^(?:实习经历|实习经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|工作经历|项目经历|项目经验|教育经历|教育背景|教育情况|获奖信息|获奖经历|竞赛\/奖项|奖励与荣誉|荣誉奖励|校园经历|家庭成员|家庭成员情况|语言能力|语言水平|语言\/证书\/技能|外语能力|技能证书|个人证书|资格证书|自我评价|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
     for (const e of all(headingSelector + ',' + ctrl)) {
       if (pool.has(e)) {
         if (title) map.set(e, title)
@@ -1092,7 +1092,7 @@
           const t = headingCand(el)
           if (!t) continue
           const g = matchGroup(t)
-          if (g && repeat.includes(g) && (titles.test(t) || /^(教育经历|实习经历|工作经历|项目经历|校园经历|获奖经历|荣誉|奖项|竞赛|证书|技能证书|语言能力|语言水平|家庭成员)$/.test(t))) {
+          if (g && repeat.includes(g) && (titles.test(t) || /^(教育经历|实习经历|工作经历|项目经历|校园经历|获奖经历|荣誉|荣誉奖励|奖项|竞赛|证书|技能证书|语言能力|语言水平|语言\/证书\/技能|家庭成员)$/.test(t))) {
             if (!found.has(g)) found.set(g, t)
           }
         }
