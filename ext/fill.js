@@ -764,12 +764,23 @@
       rows.push(f)
     }
 
-    const savedSectionText = (el, excludeForms = []) => {
+    const savedSectionText = (el, excludeForms = [], g = '') => {
+      const dlg = el.closest?.('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]')
       let box = el
-      for (let up = 0; up < 5 && box && box.parentElement && box.parentElement !== document.body; up++) {
-        const p = box.parentElement
-        if (p.matches('section,fieldset,.form-section,.form-cell,[class*="wrapper"],[class*="module"],[class*="content"],main')) { box = p; break }
-        box = p
+      if (dlg && g) {
+        const secRe = new RegExp(sectionNames[groups.indexOf(g)] || '', 'i')
+        const bgCard = all('.ant-card,section,fieldset,.form-section,.form-cell,.resume-module,.apply-module').find(c => {
+          if (dlg.contains(c) || c.contains(dlg)) return false
+          const h = c.querySelector('.ant-card-head-title,.tit-wrap,.tit,.table-title,h1,h2,h3,h4,legend,[role=heading]')?.textContent?.trim() || ''
+          return h && secRe.test(h)
+        })
+        if (bgCard) box = bgCard
+      } else {
+        for (let up = 0; up < 5 && box && box.parentElement && box.parentElement !== document.body; up++) {
+          const p = box.parentElement
+          if (p.matches('section,fieldset,.form-section,.form-cell,[class*="wrapper"],[class*="module"],[class*="content"],main')) { box = p; break }
+          box = p
+        }
       }
       if (!box) return ''
       const skip = new Set(excludeForms.filter(Boolean))
@@ -809,7 +820,7 @@
       // Relay deduplication: skip records already rendered as saved display cards (e.g. PDD 证书1 / 教育经历1)
       if (block.length && anchor && anchor !== '语种') {
         const openForms = block.map(f => f.e.closest('form,.ant-form')).filter(Boolean)
-        const savedText = savedSectionText(block[0].e, openForms)
+        const savedText = savedSectionText(block[0].e, openForms, g)
         if (savedText) {
           for (const x of (profile[g] || []).map((r, i) => ({ r, i }))) {
             const av = String(x.r?.[anchor] || '').trim()
