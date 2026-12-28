@@ -290,7 +290,7 @@
         return { g: '教育经历', k, row: list.length === 1 ? list[0] : null }
       }
     }
-    if (/评奖评优|竞赛获奖|获奖情况|荣誉奖励|奖励与荣誉|获奖经历/.test(t) && e.tagName === 'TEXTAREA') {
+    if (context !== '获奖经历' && /评奖评优|竞赛获奖|获奖情况|荣誉奖励|奖励与荣誉|获奖经历/.test(t) && e.tagName === 'TEXTAREA') {
       const awards = profileRows('获奖经历', '').map(({ r }) => {
         const parts = [r.获奖时间, r.奖项名称, r.奖项级别 ? `（${r.奖项级别}）` : ''].filter(Boolean)
         return parts.join(' ').replace(/\s+（/g, '（')
