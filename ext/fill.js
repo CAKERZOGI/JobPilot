@@ -541,11 +541,14 @@
     const semanticSections = experienceSections(controls)
     const sections = new Map(controls.map(e => {
       const nearby = section(e), signal = semanticSections.get(e)
+      const inModal = !!e.closest?.('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]')
       const fixed = /^(?:请输入)?实习(公司|单位)(名称)?$/.test(e.placeholder || '')
       const title = (fixed || (signal === '实习经历' && /^(?:请输入|请选择)?(?:工作描述|职位|工作职位|开始时间|结束时间)$/.test(e.placeholder || '')))
         ? '实习经历'
-        : scanData.sections.get(e)
-          || ((titles.test(nearby) || /证明人|紧急联系人|个人陈述|自我描述|自我评价|其他关键信息/.test(nearby)) ? nearby : (signal || nearby))
+        : (inModal && nearby)
+          ? nearby
+          : scanData.sections.get(e)
+            || ((titles.test(nearby) || /证明人|紧急联系人|个人陈述|自我描述|自我评价|其他关键信息/.test(nearby)) ? nearby : (signal || nearby))
       return [e, title]
     }))
 
