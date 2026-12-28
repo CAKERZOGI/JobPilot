@@ -75,11 +75,14 @@
         continue
       }
       if (e.closest('nav,aside,a,[role=navigation],[class*="anchor"],[class*="sidebar"],[class*="toc"],.t-popup,.t-dialog__ctx') || !e.matches(headingSelector)) continue
-      const text = e.textContent
+      const cleanTitle = node => node.textContent
         .replace(/\s|[*＊]/g, '')
         .replace(/[（(][^）)]*[）)]/g, '')
         .replace(/无(实习经历|项目经历|获奖信息).*$/, '')
         .replace(/[+＋]?(新增|添加|编辑|删除).*$/, '')
+      const rawText = cleanTitle(e)
+      const firstText = e.firstElementChild && vis(e.firstElementChild) ? cleanTitle(e.firstElementChild) : ''
+      const text = standard.test(rawText) ? rawText : (standard.test(firstText) ? firstText : rawText)
       if (standard.test(text) && vis(e)) title = text
       else if (e.matches('h1,h2,h3,h4,h5,h6,legend,[role=heading]') && vis(e) && text.length < 40 && text && !/第.{1,3}段/.test(text)) title = ''
     }
