@@ -10,13 +10,13 @@ const jpPlatform = (() => {
     combine('date_input_ancestor_classes'),
     combine('date_range_ancestor_classes'),
     '.t-select', '.t-select-input', '.t-date-picker', '.t-cascader',
-    '.atsx-select', '[class*="sd-Select-"]', '.ant-select', '.rocket-select', '.phoenix-select',
+    '.atsx-select', '[class*="sd-Select-"]', '.ant-select', '.ant-cascader-picker', '.rocket-select', '.phoenix-select',
     '.el-select', '.next-select', '.next-date-picker', '.mtd-select', '.mtd-date-picker', '.mtd-cascader', '.ud__select', '.ant-picker', '.el-cascader', '.el-date-editor', '[role=combobox]'
   ].filter(Boolean).join(',')
 
   const custom = [
     '[role=combobox]:not(input,select,textarea)',
-    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.rocket-select', '.el-select', '.next-select', '.mtd-select', '.mtd-cascader',
+    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.ant-cascader-picker', '.rocket-select', '.el-select', '.next-select', '.mtd-select', '.mtd-cascader',
     '.t-select:not(:has(input))',
     '[aria-haspopup=listbox]:not(input,select,textarea)'
   ].join(',')
@@ -24,6 +24,7 @@ const jpPlatform = (() => {
   const valueSelector = [
     '.ant-select-selection-item',
     '.ant-select-selection-selected-value',
+    '.ant-cascader-picker-label',
     '.rocket-select-selection-item',
     '.next-tag-body',
     '.next-select-values',

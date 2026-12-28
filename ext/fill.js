@@ -67,7 +67,7 @@
   function experienceSections(controls) {
     const map = new WeakMap(), pool = new Set(controls)
     let title = ''
-    const headingSelector = labelSel + ',.title,.table-title,.ant-card-head-title,.text-h6,[class*=Title],[class*=title],strong,b'
+    const headingSelector = labelSel + ',.title,.table-title,.ant-card-head-title,.ant-modal-title,.el-dialog__title,.t-dialog__header,.text-h6,[class*=Title],[class*=title],strong,b'
     const standard = /^(?:实习经历|实习经验|社会实践经历|实践经历|实习\/工作经历|工作\/实习经历|实习\/项目经历|工作经历|项目经历|项目经验|教育经历|教育背景|教育情况|获奖信息|获奖经历|奖励情况|竞赛\/奖项|奖励与荣誉|荣誉奖励|校园经历|学生干部任职情况|家庭成员|家庭成员情况|亲属关系|语言能力|语言水平|语言\/证书\/技能|外语能力|技能证书|技能及证书|个人证书|资格证书|自我评价|自我评价及其他|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
     for (const e of all(headingSelector + ',' + ctrl)) {
       if (pool.has(e)) {
@@ -102,6 +102,11 @@
   }
 
   function section(e) {
+    const dlg = e.closest?.('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]')
+    if (dlg) {
+      const dlgTitle = dlg.querySelector('.ant-modal-title,.el-dialog__title,.t-dialog__header,[role=heading]')?.textContent?.trim()
+      if (dlgTitle) return dlgTitle.slice(0, 60)
+    }
     for (let n = e; n && n !== document.body; n = n.parentElement) {
       if (n.matches(area) && n.getAttribute('aria-label')) return n.getAttribute('aria-label')
       for (let prev = n.previousElementSibling; prev; prev = prev.previousElementSibling) {
@@ -288,6 +293,21 @@
           list = []
         }
         return { g: '教育经历', k, row: list.length === 1 ? list[0] : null }
+      }
+    }
+    if (/^(技能及证书|技能证书|专业技能及证书)$/.test(t) && e.tagName === 'TEXTAREA') {
+      const certs = profileRows('技能证书', '').map(({ r }) => [r.取得时间, r.证书名称, r.成绩].filter(Boolean).join(' ')).filter(Boolean)
+      const skills = profileRows('计算机技能', '').map(({ r }) => [r.技能名称, r.掌握程度].filter(Boolean).join('（') + (r.掌握程度 ? '）' : '')).filter(Boolean)
+      const allItems = [...certs, ...skills]
+      if (allItems.length) {
+        const limit = e.maxLength > 0 && e.maxLength < 100000 ? e.maxLength : 500
+        let text = ''
+        for (const a of allItems) {
+          const next = text ? text + '；' + a : a
+          if (next.length > limit) break
+          text = next
+        }
+        return { g: '技能证书', k: '证书名称', row: { r: { 证书名称: text }, i: 0 } }
       }
     }
     if (context !== '获奖经历' && /评奖评优|竞赛获奖|获奖情况|荣誉奖励|奖励与荣誉|获奖经历/.test(t) && e.tagName === 'TEXTAREA') {
