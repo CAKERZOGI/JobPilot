@@ -1208,7 +1208,7 @@
     })
     return {
       platform: scanData?.platform || '通用',
-      scanned: rows.length,
+      scanned: rows.length || all(ctrl + ',' + jpPlatform.custom).filter(vis).length,
       picking: rows.some(f => pendingPickers.has(f.e)),
       identifying, matchNote, uid, scope,
       url: location.origin + location.pathname,

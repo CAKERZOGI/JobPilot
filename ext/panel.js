@@ -78,6 +78,18 @@ function draw(x){
    const acts=el('div','','guide-acts')
    acts.append(btn('继续填写',guard(async()=>draw(await cmd('pause'))),'primary'))
    guideEl.append(acts)
+ }else if(noForm){
+   const acts=el('div','','guide-acts')
+   acts.append(
+     btn('重新扫描并填写',guard(async()=>{
+       const savedTask=(await chrome.storage.session.get('task'+id))['task'+id]
+       if(savedTask?.doc)cur=savedTask
+       const res=await cmd('start')
+       draw(res)
+       toast('已重新扫描当前页面及子框架…')
+     }),'primary')
+   )
+   guideEl.append(acts)
  }else if(emptyProfile||(x.active&&!running&&!pendingDrafts&&!x.failed&&missingReq&&missingReq===needs.length)){
    const acts=el('div','','guide-acts')
    acts.append(btn('去补充资料',()=>rpc('center'),'primary'))
