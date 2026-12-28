@@ -1003,6 +1003,8 @@
   const requested = new Map(), openedEdits = new WeakSet()
   function add(sets) {
     if (rows.some(f => pendingPickers.has(f.e))) return false
+    // Never click additional "添加/编辑" buttons while a form modal is already open (prevents stacked modals on bank/AntD sites)
+    if (all('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]').some(m => vis(m) && m.querySelector('input,textarea,select'))) return false
     // Auto-open view-mode resume sections (e.g. PDD 基本信息 with an "编辑" button hiding .ant-form-item rows)
     for (const b of all('button,[role=button],a,span,div')) {
       if (openedEdits.has(b) || b.querySelector('input,textarea,select,div')) continue
