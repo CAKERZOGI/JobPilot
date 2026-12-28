@@ -68,10 +68,10 @@ const jpPlatform = (() => {
   const wrappers = [
     '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item', '.next-form-item', '.mtd-form-item', '.ud-formily-item',
     '.form-item', '.formItem', '.field', '.form-group', '.apply-item',
-    '.field-item', '.form-cell-inner', '.form-row', 'dl', '[class^="apply-field-"]'
+    '.field-item', '[class*="fieldItem"]', '.form-cell-inner', '.form-row', 'dl', '[class^="apply-field-"]'
   ].join(',')
 
-  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,.next-form-item-label,.mtd-form-item-label,.ud-formily-item-label,.table-item-label,label,.label,.form-label,dt,[class*=field-label]'
+  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,.next-form-item-label,.mtd-form-item-label,.ud-formily-item-label,.table-item-label,label,.label,.form-label,dt,[class*=field-label],[class*=fieldName],[class*=filedName]'
   const tree = jpSelectors.FEISHU_SELECTORS_CONFIG
 
   function scan(ctrl, vis) {
@@ -150,7 +150,7 @@ const jpPlatform = (() => {
       }
       const own = e.closest(wrappers)
       const nativeLabel = e.labels?.[0] && !(e.labels[0].contains(e) && e.labels[0].matches('[class*="sd-Input-container"],[class*="sd-Select-container"],.ud__input-input-wrap')) ? e.labels[0] : null
-      const labelNode = label || nativeLabel || own?.querySelector(labelSelectors)
+      const labelNode = label || nativeLabel || own?.querySelector(labelSelectors) || own?.parentElement?.closest(wrappers)?.querySelector(labelSelectors)
       if (labelNode && !names.has(e)) {
         const text = labelNode.textContent.trim().replace(/([*＊])?[?？]+$/, '$1')
         if (text) names.set(e, text)
@@ -159,7 +159,7 @@ const jpPlatform = (() => {
         labelNode && (
           /[*＊]/.test(labelNode.textContent) ||
           labelNode.matches('.required,.ant-form-item-required,.t-form__label--required') ||
-          labelNode.querySelector('.required,.required-star,.is-required') ||
+          labelNode.querySelector('.required,.required-star,.is-required,[class*="requiredStar"]') ||
           own?.matches('.t-form__item--required,.is-required') ||
           !!own?.querySelector('.form-item__required,.icon-cus-bitian,.ud-formily-item-asterisk,label[required]')
         )

@@ -550,7 +550,7 @@
         label = w?.querySelector(jpPlatform.labelSelectors + ',legend')?.textContent?.trim() || e.name
       }
 
-      if (!label || /验证码|密码|推荐码|邀请码|内推码|内推人|搜索|附件上传|fileMark|captcha|password|otp/i.test(label)) continue
+      if (!label || /验证码|密码|推荐码|邀请码|内推码|内推人|搜索|附件上传|fileMark|priPhotoUrl|captcha|password|otp/i.test(label)) continue
       if (/紧急联系人/.test(title) && !label.includes('紧急')) label = /电话|手机/.test(label) ? '紧急联系电话' : /姓名/.test(label) ? '紧急联系人' : label
       if (/推荐人|担保人|证明人|联系人信息|配偶|父亲|母亲|监护人|推荐关系|介绍人/.test(title) && !title.includes('紧急')) continue
       if (/紧急联系人/.test(label) || label === '紧急联系电话') g = groups[0]
