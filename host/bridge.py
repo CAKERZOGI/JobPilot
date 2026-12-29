@@ -31,7 +31,19 @@ def codex(text,check=False,model='',effort='',catalog=False):
                 send(dict(id=i,method=method,params=params))
                 for msg in events():
                     if msg.get('id')==i:
-                        if 'error' in msg: raise ValueError('Codex 调用失败 '+method)
+                        if 'error' in msg:
+                            err=msg.get('error') or {}
+                            detail=str(err.get('message') or err.get('data') or '').strip()
+                            low=detail.lower()
+                            if method=='account/read':
+                                raise ValueError('Codex 登录状态异常（未登录或登录已过期），请到「管理中心 → 模型设置」重新登录 Codex，或切换其他模型')
+                            if any(w in low for w in ('quota','limit','rate','429','usage','credit','exceed')):
+                                raise ValueError('Codex 额度已用完或触发限流，请到「管理中心 → 模型设置」切换其他可用模型')
+                            if any(w in low for w in ('auth','login','token','401','unauthorized')):
+                                raise ValueError('Codex 登录凭证已失效，请重新登录 Codex 或切换其他模型')
+                            if method=='model/list':
+                                raise ValueError('获取 Codex 模型列表失败，请检查登录状态或网络')
+                            raise ValueError('Codex 调用失败：'+(detail[:80] if detail else method))
                         return msg['result']
             try:
                 rpc(1,'initialize',dict(clientInfo=dict(name='jobpilot',title='JobPilot',version='0.1.0'),capabilities=dict(experimentalApi=True)))
