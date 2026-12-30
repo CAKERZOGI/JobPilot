@@ -77,5 +77,13 @@ const jpSelectors={
     "date_input_ancestor_classes": ".mtd-date-picker",
     "option_container_selector": ".mtd-select-popup, .mtd-select-filter-dropdown, .mtd-cascader-menus, .mtd-datepicker-pop",
     "option_selector": ".mtd-select-item, .mtd-cascader-menu-item"
+  },
+  "HCM_SELECTORS_CONFIG": {
+    "group_class": ".hc-form, [class*='my-resume-']",
+    "level1_class": ".rec-profile-block-title, .hc-dialog-title",
+    "level2_class": ".hc-form-label, .hc-form-input-label",
+    "select_ancestor_classes": ".hc-select, .hc-dropdown-select, .hc-select-multi",
+    "option_container_selector": ".hc-select-panel, .hc-cascader-selector-panel, .hc-dialog-dropdown",
+    "option_selector": ".hc-select-panel li, .hc-dropdown-select li"
   }
 }

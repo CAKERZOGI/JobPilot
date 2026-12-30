@@ -11,12 +11,12 @@ const jpPlatform = (() => {
     combine('date_range_ancestor_classes'),
     '.t-select', '.t-select-input', '.t-date-picker', '.t-cascader',
     '.atsx-select', '[class*="sd-Select-"]', '.ant-select', '.ant-cascader-picker', '.rocket-select', '.phoenix-select',
-    '.el-select', '.next-select', '.next-date-picker', '.mtd-select', '.mtd-date-picker', '.mtd-cascader', '.ud__select', '.ant-picker', '.el-cascader', '.el-date-editor', '[role=combobox]'
+    '.el-select', '.next-select', '.next-date-picker', '.mtd-select', '.mtd-date-picker', '.mtd-cascader', '.hc-select', '.hc-dropdown-select', '.ud__select', '.ant-picker', '.el-cascader', '.el-date-editor', '[role=combobox]'
   ].filter(Boolean).join(',')
 
   const custom = [
     '[role=combobox]:not(input,select,textarea)',
-    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.ant-cascader-picker', '.rocket-select', '.el-select', '.next-select', '.mtd-select', '.mtd-cascader',
+    '.phoenix-select', '.phoenix-radio-group', '.atsx-select', '.ud__select', '.ant-select', '.ant-cascader-picker', '.rocket-select', '.el-select', '.next-select', '.mtd-select', '.mtd-cascader', '.hc-select', '.hc-dropdown-select',
     '.t-select:not(:has(input))',
     '[aria-haspopup=listbox]:not(input,select,textarea)'
   ].join(',')
@@ -67,12 +67,12 @@ const jpPlatform = (() => {
 
   const record = 'article,.experience-item,.resume-item,[data-record],.form_part_container,.resume-entry,.repeat-item,.table-item-wrapper,[class*="apply-form-array-card-content"],.register-form-group-wrapper'
   const wrappers = [
-    '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item', '.next-form-item', '.mtd-form-item', '.ud-formily-item',
+    '.t-form__item', '.ant-form-item', '.el-form-item', '.atsx-form-item', '.next-form-item', '.mtd-form-item', '.hc-form-field', '.ud-formily-item',
     '.form-item', '.formItem', '.field', '.form-group', '.apply-item',
     '.field-item', '[class*="fieldItem"]', '.form-cell-inner', '.form-row', 'dl', '[class^="apply-field-"]'
   ].join(',')
 
-  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,.next-form-item-label,.mtd-form-item-label,.ud-formily-item-label,.table-item-label,label,.label,.form-label,dt,[class*=field-label],[class*=fieldName],[class*=filedName]'
+  const labelSelectors = '.t-form__label,.el-form-item__label,.ant-form-item-label,.atsx-form-item-label,.next-form-item-label,.mtd-form-item-label,.hc-form-label,.hc-form-input-label,.ud-formily-item-label,.table-item-label,label,.label,.form-label,dt,[class*=field-label],[class*=fieldName],[class*=filedName]'
   const tree = jpSelectors.FEISHU_SELECTORS_CONFIG
 
   function scan(ctrl, vis) {
@@ -104,6 +104,7 @@ const jpPlatform = (() => {
       '.el-cascader__dropdown', '.ant-cascader-dropdown', '.el-popper', '.next-overlay-wrapper',
       '.next-calendar-panel', '.next-calendar2-panel', '.next-date-picker-panel',
       '.mtd-datepicker-pop', '.mtd-datepicker-pop-wrapper', '.mtd-select-popup', '.mtd-cascader-menus',
+      '.hc-select-panel', '.hc-cascader-selector-panel', '.hc-dialog-dropdown',
       '.phoenix-calendar', '.phoenix-calendar-picker-container',
       '.t-popup', '.t-select__dropdown', '.t-date-picker__panel-container',
       '[role=menu]', 'nav'
@@ -175,6 +176,7 @@ const jpPlatform = (() => {
     else if (platform === '通用' && document.querySelector('.ud-formily-item,.ud__select,.ud__native-input')) platform = 'FEISHU'
     else if (platform === '通用' && document.querySelector('.next-form-item,.next-select')) platform = 'ALIBABA'
     else if (platform === '通用' && document.querySelector('.mtd-form-item,.mtd-select')) platform = 'MEITUAN'
+    else if (platform === '通用' && document.querySelector('.hc-form-field,.rec-profile-block-title,.hc-dialog-window')) platform = 'HCM'
     else if (platform === '通用' && document.querySelector('.ant-form-item,.rocket-select')) platform = 'ANTD'
     return { controls, sections, names, required, areas, platform }
   }

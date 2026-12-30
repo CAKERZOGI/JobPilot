@@ -10,6 +10,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     '.ant-cascader-dropdown', '.ant-picker-dropdown', '.ant-calendar-picker-container', '.el-picker-panel',
     '.ud__picker-dropdown', '.throne-biz-date-range-picker-panel',
     '.mtd-datepicker-pop', '.mtd-select-popup', '.mtd-select-popup-wrapper', '.mtd-select-filter-dropdown', '.mtd-cascader-menus', '.mtd-popover',
+    '.hc-select-panel', '.hc-cascader-selector-panel', '.hc-dialog-dropdown',
     '.phoenix-date-picker', '.phoenix-calendar', '.phoenix-calendar-picker-container',
     '.autocomplete-suggestions', '.ant-modal-content', '.ant-popover-inner'
   ].filter(Boolean).join(',')
@@ -19,7 +20,7 @@ function jobPilotWidgets({ all, vis, compact, set, live, finish, fail, report })
     jpPlatform.tree.tree_node_selector,
     '[role=option]', '.t-select-option', '.t-cascader__item',
     '.phoenix-selectList__listItem', '.list-item-container',
-    '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.next-menu-item', '.mtd-select-item', '.mtd-cascader-menu-item', '.area-item-name',
+    '.el-select-dropdown__item', '.ant-select-item-option', '.rocket-select-item-option', '.next-menu-item', '.mtd-select-item', '.mtd-cascader-menu-item', '.hc-select-panel li', '.hc-dropdown-select li', '.area-item-name',
     '.ant-cascader-menu-item', '.el-cascader-node', '.autocomplete-suggestion',
     '.ant-modal-content li', '.ant-popover-inner li'
   ].filter(Boolean).join(',')

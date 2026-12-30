@@ -61,14 +61,14 @@
 
   const rich = e => e.isContentEditable
   const generic = t => !t || /^[-—\s]*(请选择|请输入|请填写|选择|年|月|日|开始|结束|至|[-—]|select|number picker|date picker|search|input)([.。…\-—\s]*)$/i.test(t.trim()) || /^[-—\s]*(请选择|请输入|请填写|please\s+(select|enter|input))/i.test(t.trim())
-  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|教育背景|教育经历|教育情况|实习经历|实习经验|社会实践经历|实践经历|项目经验|项目经历|校园经历|学生干部任职情况|家庭成员|家庭成员情况|亲属关系|自我描述|自我评价|自我评价及其他|其他关键信息|获奖信息|获奖经历|奖励情况|竞赛\/奖项|奖励与荣誉|荣誉奖励|语言能力|语言水平|语言\/证书\/技能|外语能力|技能证书|技能及证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
+  const titles = /^(个人信息|个人资料|基本信息|基础信息|求职意向|工作经历|工作经验|实习\/工作经历|工作\/实习经历|实习\/项目经历|工作实习经历|教育背景|教育经历|教育情况|学历信息|实习经历|实习经验|社会实践经历|校内实践经历|校内经历|实践经历|项目经验|项目经历|科研项目经历|科研经历|校园经历|学生干部任职情况|家庭成员|家庭成员情况|家庭成员信息|亲属关系|自我描述|自我评价|自我评价及其他|其他关键信息|获奖信息|获奖经历|获奖及证书情况|奖励情况|竞赛\/奖项|奖励与荣誉|荣誉奖励|语言能力|语言水平|语言\/证书\/技能|外语能力|技能证书|技能及证书|个人证书|资格证书|开发语言|专业技能|计算机技能|计算机能力|其他信息|紧急联系人|证明人|资料证明人|推荐人)$/
 
   // Map controls to section headings in document order.
   function experienceSections(controls) {
     const map = new WeakMap(), pool = new Set(controls)
     let title = ''
-    const headingSelector = labelSel + ',.title,.table-title,.ant-card-head-title,.ant-modal-title,.el-dialog__title,.t-dialog__header,.text-h6,[class*=Title],[class*=title],strong,b'
-    const standard = /^(?:实习经历|实习经验|社会实践经历|实践经历|实习\/工作经历|工作\/实习经历|实习\/项目经历|工作经历|项目经历|项目经验|教育经历|教育背景|教育情况|获奖信息|获奖经历|奖励情况|竞赛\/奖项|奖励与荣誉|荣誉奖励|校园经历|学生干部任职情况|家庭成员|家庭成员情况|亲属关系|语言能力|语言水平|语言\/证书\/技能|外语能力|技能证书|技能及证书|个人证书|资格证书|自我评价|自我评价及其他|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
+    const headingSelector = labelSel + ',.title,.table-title,.ant-card-head-title,.ant-modal-title,.el-dialog__title,.t-dialog__header,.hc-dialog-title,.rec-profile-block-title,.text-h6,[class*=Title],[class*=title],strong,b'
+    const standard = /^(?:实习经历|实习经验|社会实践经历|校内实践经历|校内经历|实践经历|工作实习经历|实习\/工作经历|工作\/实习经历|实习\/项目经历|工作经历|项目经历|项目经验|科研项目经历|科研经历|教育经历|教育背景|教育情况|学历信息|获奖信息|获奖经历|获奖及证书情况|奖励情况|竞赛\/奖项|奖励与荣誉|荣誉奖励|校园经历|学生干部任职情况|家庭成员|家庭成员情况|家庭成员信息|亲属关系|语言能力|语言水平|语言\/证书\/技能|外语能力|技能证书|技能及证书|个人证书|资格证书|自我评价|自我评价及其他|自我描述|基础信息|基本信息|个人资料|个人信息|资料证明人|其他关键信息|作品或其他附件)$/
     for (const e of all(headingSelector + ',' + ctrl)) {
       if (pool.has(e)) {
         if (title) map.set(e, title)
@@ -102,9 +102,9 @@
   }
 
   function section(e) {
-    const dlg = e.closest?.('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]')
+    const dlg = e.closest?.('.ant-modal-content,.el-dialog,.t-dialog,.hc-dialog-window,[role=dialog]')
     if (dlg) {
-      const dlgTitle = dlg.querySelector('.ant-modal-title,.el-dialog__title,.t-dialog__header,[role=heading]')?.textContent?.trim()
+      const dlgTitle = dlg.querySelector('.ant-modal-title,.el-dialog__title,.t-dialog__header,.hc-dialog-title,[role=heading]')?.textContent?.trim()
       if (dlgTitle) return dlgTitle.slice(0, 60)
     }
     for (let n = e; n && n !== document.body; n = n.parentElement) {
@@ -541,7 +541,7 @@
     const semanticSections = experienceSections(controls)
     const sections = new Map(controls.map(e => {
       const nearby = section(e), signal = semanticSections.get(e)
-      const inModal = !!e.closest?.('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]')
+      const inModal = !!e.closest?.('.ant-modal-content,.el-dialog,.t-dialog,.hc-dialog-window,[role=dialog]')
       const fixed = /^(?:请输入)?实习(公司|单位)(名称)?$/.test(e.placeholder || '')
       const title = (fixed || (signal === '实习经历' && /^(?:请输入|请选择)?(?:工作描述|职位|工作职位|开始时间|结束时间)$/.test(e.placeholder || '')))
         ? '实习经历'
@@ -768,13 +768,13 @@
     }
 
     const savedSectionText = (el, excludeForms = [], g = '') => {
-      const dlg = el.closest?.('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]')
+      const dlg = el.closest?.('.ant-modal-content,.el-dialog,.t-dialog,.hc-dialog-window,[role=dialog]')
       let box = el
       if (dlg && g) {
         const secRe = new RegExp(sectionNames[groups.indexOf(g)] || '', 'i')
-        const bgCard = all('.ant-card,section,fieldset,.form-section,.form-cell,.resume-module,.apply-module').find(c => {
+        const bgCard = all('.ant-card,section,fieldset,.form-section,.form-cell,.resume-module,.apply-module,[class*="my-resume-"]').find(c => {
           if (dlg.contains(c) || c.contains(dlg)) return false
-          const h = c.querySelector('.ant-card-head-title,.tit-wrap,.tit,.table-title,h1,h2,h3,h4,legend,[role=heading]')?.textContent?.trim() || ''
+          const h = c.querySelector('.ant-card-head-title,.rec-profile-block-title,.tit-wrap,.tit,.table-title,h1,h2,h3,h4,legend,[role=heading]')?.textContent?.trim() || ''
           return h && secRe.test(h)
         })
         if (bgCard) box = bgCard
@@ -1047,8 +1047,8 @@
   const requested = new Map(), openedEdits = new WeakSet()
   function add(sets) {
     if (rows.some(f => pendingPickers.has(f.e))) return false
-    // Never click additional "添加/编辑" buttons while a form modal is already open (prevents stacked modals on bank/AntD sites)
-    if (all('.ant-modal-content,.el-dialog,.t-dialog,[role=dialog]').some(m => vis(m) && m.querySelector('input,textarea,select'))) return false
+    // Never click additional "添加/编辑" buttons while a form modal is already open (prevents stacked modals on bank/AntD/HCM sites)
+    if (all('.ant-modal-content,.el-dialog,.t-dialog,.hc-dialog-window,[role=dialog]').some(m => vis(m) && m.querySelector('input,textarea,select'))) return false
     // Auto-open view-mode resume sections (e.g. PDD 基本信息 with an "编辑" button hiding .ant-form-item rows)
     for (const b of all('button,[role=button],a,span,div')) {
       if (openedEdits.has(b) || b.querySelector('input,textarea,select,div')) continue
@@ -1112,15 +1112,15 @@
     const matchGroup = s => groups.find((gr, idx) => new RegExp(sectionNames[idx], 'i').test(s || ''))
     const resolveAddSection = button => {
       const btnRaw = button.textContent.trim()
-      const knownContainer = button.closest('section,fieldset,.ant-card,.form-section,.form-cell,.table-list,[class^="apply-block-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"],.model_form,.model_edit')
+      const knownContainer = button.closest('section,fieldset,.ant-card,.form-section,.form-cell,.table-list,[class^="apply-block-"],[class*="my-resume-"],.resume-module,.apply-module,[class*="applyFormModuleWrapper"],[class*="FormCard--formCard--"],.model_form,.model_edit')
       const directG = matchGroup(btnRaw)
       if (directG && repeat.includes(directG)) {
         const c = knownContainer || button.parentElement
-        const h = c?.querySelector('.tit-wrap,.tit,.table-title,.ant-card-head-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+        const h = c?.querySelector('.tit-wrap,.tit,.table-title,.ant-card-head-title,.rec-profile-block-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
         return { g: directG, container: c, secHead: h }
       }
       if (knownContainer) {
-        const h = knownContainer.querySelector('.tit-wrap,.tit,.table-title,.ant-card-head-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
+        const h = knownContainer.querySelector('.tit-wrap,.tit,.table-title,.ant-card-head-title,.rec-profile-block-title,.applyFormModuleWrapper-text,[class*="FormCard--formCardTitle"],.model_title,h1,h2,h3,h4,legend,[role=heading],.section-title,.module-title')?.textContent?.trim() || ''
         const kg = matchGroup(h)
         if (kg && repeat.includes(kg)) return { g: kg, container: knownContainer, secHead: h }
       }
